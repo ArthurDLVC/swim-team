@@ -1,6 +1,6 @@
 # Swim Team
 
-App web de entrenos de natación para clubes. Los miembros entran con el **código del club** y su **nombre**, ven todos los entrenos del club, marcan su progreso serie a serie y anotan su frecuencia cardíaca. El progreso se sincroniza en la nube, así que no se pierde si se limpia el navegador ni al cambiar de dispositivo.
+App web de entrenos de natación para clubes. Los miembros entran con el **código del club**, su **nombre** y su **PIN**, ven todos los entrenos del club, marcan su progreso serie a serie y anotan su frecuencia cardíaca. El progreso se sincroniza en la nube, así que no se pierde si se limpia el navegador ni al cambiar de dispositivo.
 
 Incluye: calendario semanal, métricas, generador automático de entrenos, glosario técnico con animaciones, modo oscuro y exportación a PDF.
 
@@ -13,7 +13,7 @@ Incluye: calendario semanal, métricas, generador automático de entrenos, glosa
 | La app (HTML/CSS/JS, sin build ni framework) | GitHub Pages / Cloudflare Pages |
 | Entrenos del club | `data/workouts.json` (los editas y haces commit) |
 | Progreso, FC y entrenos propios de cada nadador | Supabase (Postgres) + copia en `localStorage` |
-| Acceso | Código del club (se valida en el servidor) + nombre |
+| Acceso | Código del club + nombre + **PIN del nadador** (todo se valida en el servidor) |
 
 - La app funciona **sin conexión**: guarda en el dispositivo y sube los cambios cuando vuelve la red.
 - Si dos dispositivos cambian el mismo entreno, **gana el cambio más reciente**.
@@ -46,7 +46,25 @@ Abre http://localhost:8080. Sin configurar nada arranca en modo local.
    `emoji` es opcional. Para añadir un miembro más tarde, mira el final de `schema.sql`.
 4. En **Project Settings → API** copia la *Project URL* y la clave pública (*anon* o *publishable*).
 
-### 3. Configurar la app
+### 3. Contraseña de administración y PIN de los nadadores
+
+Cada nadador entra con un PIN que reparte el administrador, y la **contraseña de administración** te abre a cualquier nadador. Ejecútalo en el SQL Editor (cambia el nombre del club):
+
+```sql
+-- tu contraseña de administración (10+ caracteres, solo tuya)
+select public.admin_set_password('Mi club de natación', 'UNA-CONTRASEÑA-LARGA-TUYA');
+
+-- PIN de 4 cifras para cada nadador que no tenga; devuelve una tabla para repartirlos
+select * from public.admin_generar_pins('Mi club de natación');
+```
+
+- Anota la tabla: los PIN no se pueden volver a consultar, solo cambiar con `admin_set_pin('Mi club de natación', 'Ana', '4821')` (que además desbloquea al nadador).
+- Tras 5 PIN fallidos seguidos, el nadador se bloquea 15 minutos. El administrador entra igualmente.
+- Al añadir un miembro nuevo, dale PIN con `admin_set_pin` o `admin_generar_pins`. Sin PIN no puede entrar.
+- Los PIN y la contraseña se guardan solo como hash. **No los escribas nunca en el repositorio.**
+- Al actualizar `schema.sql` en una base de datos ya creada, vuelve a ejecutarlo entero: conserva los datos. Hazlo y asigna los PIN justo antes de publicar la versión nueva de la app.
+
+### 4. Configurar la app
 
 Edita `config.js`:
 
@@ -61,7 +79,7 @@ window.APP_CONFIG = {
 
 La clave *anon/publishable* es pública por diseño. **No pongas nunca la clave `service_role`.**
 
-### 4. Publicarla
+### 5. Publicarla
 
 Sube el repositorio a GitHub y activa **Settings → Pages** (rama `main`, carpeta raíz). Comparte con el club la URL y el código.
 

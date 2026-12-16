@@ -54,7 +54,7 @@ Total: 2250m
 Usa `--replace --id <id>` con el plan corregido: el script sube el `rev`, y así los nadadores reciben la versión nueva una vez y conservan lo marcado en los bloques que no cambian. No cambies nunca un `id` publicado.
 
 ## Reglas del proyecto
-- **Nunca** escribas ni subas el código del club, claves `service_role`/`secret`, ni contraseñas. `config.js` solo lleva la URL y la clave pública de Supabase.
+- **Nunca** escribas ni subas el código del club, los PIN de los nadadores, la contraseña de administración, claves `service_role`/`secret`, ni contraseñas. `config.js` solo lleva la URL y la clave pública de Supabase.
 - No edites a mano `data/workouts.json` si puedes usar el script (evita errores de formato).
 - Tras tocar `js/app.js` o `js/sync.js`, ejecuta `npm test` (necesita Edge o Chrome).
 - Los nombres de los nadadores no están en el repositorio: viven en la tabla `clubs` de Supabase.

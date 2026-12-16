@@ -4,6 +4,7 @@
   var USER_KEY = "cst_current_user_v1";
   var sanitizeUser = function(name){ return String(name||"").trim().toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi, "-"); };
   var currentUser = null;
+  var currentPin = null;       // PIN del nadador (o contraseña de administración) para la nube
   var workouts = [];
   var activeId = null;
   var sidebarView = "workouts"; // "workouts" | "metrics"
@@ -245,15 +246,16 @@
       var ids = Object.keys(outbox);
       for(var i = 0; i < ids.length; i++){
         var item = outbox[ids[i]];
-        await Sync.push(clubCode, currentUser, ids[i], item.data, item.data === null, item.ts);
+        await Sync.push(clubCode, currentUser, currentPin, ids[i], item.data, item.data === null, item.ts);
         if(outbox[ids[i]] === item){ delete outbox[ids[i]]; saveOutbox(); }
       }
-      applyRemote(await Sync.pull(clubCode, currentUser));
+      applyRemote(await Sync.pull(clubCode, currentUser, currentPin));
       setSyncStatus(Object.keys(outbox).length ? "pending" : "cloud");
     }catch(e){
       console.error("sync failed", e);
       resync = false;
       if(e && e.code === "auth") setSyncStatus("auth");
+      else if(e && (e.code === "pin" || e.code === "locked")) pinRejected(e);
       else setSyncStatus(Object.keys(outbox).length ? "pending" : "offline");
     }finally{
       busy = false;
@@ -2201,10 +2203,11 @@
   }
   function $(id){ return document.getElementById(id); }
   function showStep(step){
-    ["stepCode", "stepName", "stepLocal"].forEach(function(id){
+    ["stepCode", "stepName", "stepPin", "stepLocal"].forEach(function(id){
       $(id).style.display = (id === step) ? "" : "none";
     });
     if(step === "stepCode") setTimeout(function(){ $("clubCodeInput").focus(); }, 50);
+    if(step === "stepPin") setTimeout(function(){ $("pinInput").focus(); }, 50);
   }
   function setLoginError(msg){ $("loginError").textContent = msg || ""; }
   function setTitles(){
@@ -2227,7 +2230,7 @@
       var e = document.createElement("span"); e.className = "login-emoji"; e.textContent = emojiFor(m);
       var n = document.createElement("span"); n.textContent = m.name;
       btn.appendChild(e); btn.appendChild(n);
-      btn.addEventListener("click", function(){ selectUser(m.name); });
+      btn.addEventListener("click", function(){ enterAs(m.name); });
       grid.appendChild(btn);
     });
   }
@@ -2258,12 +2261,69 @@
     initStore();
   }
 
+  // ---------- PIN de cada nadador (lo reparte el administrador) ----------
+  var PIN_PREFIX = "cst_pin_v1_";
+  var pendingName = null;
+  function pinKey(name){ return PIN_PREFIX + (club ? club.id : "x") + "_" + sanitizeUser(name); }
+  function clearPins(){
+    try{
+      Object.keys(localStorage).filter(function(k){ return k.indexOf(PIN_PREFIX) === 0; })
+        .forEach(function(k){ localStorage.removeItem(k); });
+    }catch(e){}
+  }
+  var PIN_MESSAGES = {
+    invalid_pin: "PIN incorrecto.",
+    no_pin: "Este nadador aún no tiene PIN. Pídeselo al administrador.",
+    locked: "Demasiados intentos. Espera 15 minutos o pídele al administrador que te desbloquee."
+  };
+  function askPin(name, msg){
+    pendingName = name;
+    $("pinWho").textContent = name;
+    $("pinInput").value = "";
+    showStep("stepPin");
+    setLoginError(msg || "");
+  }
+  // Entrar como un nadador: en la nube hace falta su PIN (se recuerda en este dispositivo).
+  function enterAs(name){
+    if(!(window.Sync && Sync.enabled() && clubCode)){ selectUser(name); return; }
+    var pin = null;
+    try{ pin = localStorage.getItem(pinKey(name)); }catch(e){}
+    if(pin){ currentPin = pin; selectUser(name); }
+    else askPin(name);
+  }
+  async function submitPin(){
+    var pin = $("pinInput").value.trim();
+    if(!pin){ setLoginError("Escribe tu PIN."); return; }
+    var btn = $("pinBtn");
+    btn.disabled = true; setLoginError("");
+    try{
+      await Sync.login(clubCode, pendingName, pin);
+      try{ localStorage.setItem(pinKey(pendingName), pin); }catch(e){}
+      currentPin = pin;
+      selectUser(pendingName);
+    }catch(e){
+      if(e && (e.code === "pin" || e.code === "locked")) setLoginError(PIN_MESSAGES[e.reason] || PIN_MESSAGES.invalid_pin);
+      else if(e && e.code === "auth") setLoginError("Código de club no válido.");
+      else setLoginError("No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.");
+    }finally{
+      btn.disabled = false;
+    }
+  }
+  // El servidor rechazó el PIN guardado (lo cambió el administrador o se bloqueó): se vuelve a pedir.
+  function pinRejected(e){
+    clearPins();
+    try{ localStorage.removeItem(USER_KEY); sessionStorage.setItem("cst_pin_msg", PIN_MESSAGES[e.reason] || PIN_MESSAGES.invalid_pin); }catch(_){}
+    location.reload();
+  }
+
   function switchUser(){
+    clearPins();
     try{ localStorage.removeItem(USER_KEY); }catch(e){}
     location.reload();
   }
 
   function changeClub(){
+    clearPins();
     try{ localStorage.removeItem(USER_KEY); localStorage.removeItem(CLUB_KEY); }catch(e){}
     location.reload();
   }
@@ -2298,6 +2358,9 @@
   $("clubCodeInput").addEventListener("keydown", function(e){ if(e.key === "Enter") submitClubCode(); });
   $("localNameBtn").addEventListener("click", submitLocalName);
   $("localNameInput").addEventListener("keydown", function(e){ if(e.key === "Enter") submitLocalName(); });
+  $("pinBtn").addEventListener("click", submitPin);
+  $("pinInput").addEventListener("keydown", function(e){ if(e.key === "Enter") submitPin(); });
+  $("pinBackBtn").addEventListener("click", function(){ setLoginError(""); showStep("stepName"); });
   $("changeClubBtn").addEventListener("click", changeClub);
   $("changeClubBtn2").addEventListener("click", changeClub);
 
@@ -2318,7 +2381,10 @@
     if(saved && saved.code && saved.club){
       useClub(saved.code, saved.club);
       var known = members.some(function(m){ return m.name === savedUser; });
-      if(savedUser && known) selectUser(savedUser); else showStep("stepName");
+      if(savedUser && known) enterAs(savedUser); else showStep("stepName");
+      var pinMsg = null;
+      try{ pinMsg = sessionStorage.getItem("cst_pin_msg"); sessionStorage.removeItem("cst_pin_msg"); }catch(_){}
+      if(pinMsg) setLoginError(pinMsg);
       // refresca nombre y lista de miembros del club sin bloquear el arranque
       Sync.joinClub(saved.code).then(function(c){
         writeJson(CLUB_KEY, { code: saved.code, club: c });

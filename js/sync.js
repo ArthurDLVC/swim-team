@@ -1,4 +1,4 @@
-// Cliente mínimo de Supabase: solo llama a tres funciones RPC (ver supabase/schema.sql).
+// Cliente mínimo de Supabase: solo llama a cuatro funciones RPC (ver supabase/schema.sql).
 // No hay librerías ni sesión: el acceso se controla con el código del club, que el
 // servidor comprueba en cada llamada.
 (function(){
@@ -28,19 +28,35 @@
     return text ? JSON.parse(text) : null;
   }
 
+  // Las funciones con PIN no lanzan error si el PIN falla (para que el servidor cuente los
+  // intentos): devuelven { status }. Aquí se convierte en un error con code "pin" o "locked".
+  function check(r){
+    var st = r && r.status;
+    if(st === "ok" || st === "admin") return r;
+    var e = new Error("access " + st);
+    e.code = (st === "locked") ? "locked" : "pin";
+    e.reason = st;
+    throw e;
+  }
+
   window.Sync = {
     enabled: enabled,
     joinClub: function(code){
       return rpc("join_club", { p_code: code });
     },
-    pull: function(code, member){
-      return rpc("pull_member", { p_code: code, p_member: member });
+    // devuelve "ok" o "admin"; lanza error con code "pin" / "locked" si el PIN no vale
+    login: async function(code, member, pin){
+      return check(await rpc("login_member", { p_code: code, p_member: member, p_pin: pin })).status;
     },
-    push: function(code, member, workoutId, data, deleted, ts){
-      return rpc("push_member", {
-        p_code: code, p_member: member, p_workout_id: workoutId,
+    pull: async function(code, member, pin){
+      var r = check(await rpc("pull_member", { p_code: code, p_member: member, p_pin: pin }));
+      return r.rows || [];
+    },
+    push: async function(code, member, pin, workoutId, data, deleted, ts){
+      check(await rpc("push_member", {
+        p_code: code, p_member: member, p_pin: pin, p_workout_id: workoutId,
         p_data: data, p_deleted: !!deleted, p_updated_at: new Date(ts).toISOString()
-      });
+      }));
     }
   };
 })();

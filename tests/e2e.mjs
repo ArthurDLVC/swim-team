@@ -14,18 +14,26 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 // ---- Supabase simulado ----
 const club = { id: "c1", name: "Club de Prueba", members: [{ name: "Arturo", emoji: "🦈" }, { name: "Rubén" }] };
 const rows = new Map(); // "member|id" -> row
+const PINS = { "Arturo": "1111", "Rubén": "2222" };
+let ADMIN = "clave-admin-larga";
 let failing = false, cloudMode = true, rpcLog = [];
+const access = (b) => { const p = String(b.p_pin || ""); return PINS[b.p_member] === p ? "ok" : p === ADMIN ? "admin" : "invalid_pin"; };
 function rpc(fn, b) {
   if (failing) return [500, "boom"];
   if (String(b.p_code || "").trim().toLowerCase() !== CODE) return [400, JSON.stringify({ code: "28000", message: "invalid_club_code" })];
   if (fn === "join_club") return [200, JSON.stringify(club)];
-  if (fn === "pull_member") return [200, JSON.stringify([...rows.entries()].filter(([k]) => k.startsWith(b.p_member + "|")).map(([, v]) => v))];
+  if (fn === "login_member") return [200, JSON.stringify({ status: access(b) })];
+  if (fn === "pull_member") {
+    const st = access(b); if (st === "invalid_pin") return [200, JSON.stringify({ status: st, rows: [] })];
+    return [200, JSON.stringify({ status: st, rows: [...rows.entries()].filter(([k]) => k.startsWith(b.p_member + "|")).map(([, v]) => v) })];
+  }
   if (fn === "push_member") {
     if (!club.members.some((m) => m.name === b.p_member)) return [400, "invalid_member"];
+    const st = access(b); if (st === "invalid_pin") return [200, JSON.stringify({ status: st })];
     const k = b.p_member + "|" + b.p_workout_id, cur = rows.get(k);
     if (!cur || Date.parse(cur.updated_at) < Date.parse(b.p_updated_at))
       rows.set(k, { workout_id: b.p_workout_id, data: b.p_deleted ? null : b.p_data, deleted: b.p_deleted, updated_at: b.p_updated_at });
-    return [200, ""];
+    return [200, JSON.stringify({ status: st })];
   }
   return [404, "?"];
 }
@@ -80,6 +88,11 @@ const check = (ok, name, extra = "") => { (ok ? pass++ : fail++); console.log((o
 const WK = "wk-2026-12-13-b";
 const stored = () => ev(`(function(){var k=Object.keys(localStorage).filter(function(k){return k.indexOf("cst_workouts_v2_")===0})[0];return k?JSON.parse(localStorage.getItem(k)):null})()`);
 const status = () => ev(`document.getElementById("syncStatus").textContent`);
+const pickMember = async (i, pin) => {
+  await ev(`document.querySelectorAll("#loginGrid .login-btn")[${i}].click()`);
+  await until(`document.getElementById("stepPin").style.display===""`, "paso PIN");
+  await ev(`document.getElementById("pinInput").value=${JSON.stringify(pin)};document.getElementById("pinBtn").click()`);
+};
 
 try {
   console.log("\n== Modo nube ==");
@@ -96,8 +109,13 @@ try {
   check(true, "código correcto (sin distinguir mayúsculas) muestra los miembros del servidor");
   check((await ev(`document.getElementById("loginTitle").textContent`)) === "Club de Prueba", "el título pasa a ser el nombre del club");
 
-  await ev(`document.querySelectorAll("#loginGrid .login-btn")[1].click()`);
+  // PIN: un PIN incorrecto (o el de otro nadador) no deja entrar
+  await pickMember(1, "1111");
+  await until(`document.getElementById("loginError").textContent.indexOf("PIN incorrecto")>=0`, "error de PIN");
+  check((await ev(`document.getElementById("appRoot").style.display`)) === "none", "el PIN de otro nadador no deja entrar");
+  await pickMember(1, "2222");
   await until(`document.getElementById("appRoot").style.display==="block" && document.getElementById("workoutList").innerHTML.length>100`, "app cargada");
+  check(true, "con el PIN correcto entra");
   check((await ev(`document.getElementById("fatalError").style.display`)) === "none", "sin error fatal al arrancar");
   const n = (await stored())?.length;
   const expected = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "data", "workouts.json"), "utf8")).length;
@@ -119,7 +137,7 @@ try {
   check(true, "tras limpiar el navegador vuelve a pedir el código");
   await ev(`document.getElementById("clubCodeInput").value="${CODE}";document.getElementById("clubCodeBtn").click()`);
   await until(`document.querySelectorAll("#loginGrid .login-btn").length===2`, "miembros 2");
-  await ev(`document.querySelectorAll("#loginGrid .login-btn")[1].click()`);
+  await pickMember(1, "2222");
   await until(`document.getElementById("syncStatus").textContent.indexOf("Sincronizado")>=0`, "sincronizado tras restaurar");
   await sleep(300);
   const restored = (await stored()).find((w) => w.id === WK);
@@ -154,6 +172,22 @@ try {
   await nav();
   await until(`document.getElementById("appRoot").style.display==="block"`, "auto-login");
   check(true, "recarga con la sesión guardada entra directo");
+
+  // el administrador entra como cualquier nadador con su contraseña
+  await ev(`window.csApp.switchUser()`); await sleep(900);
+  await until(`document.querySelectorAll("#loginGrid .login-btn").length===2`, "lista tras cambiar de nadador");
+  check((await ev(`Object.keys(localStorage).filter(function(k){return k.indexOf("cst_pin_v1_")===0}).length`)) === 0, "cambiar de nadador olvida los PIN guardados");
+  await pickMember(0, ADMIN);
+  await until(`document.getElementById("appRoot").style.display==="block"`, "admin entra");
+  await until(`document.getElementById("syncStatus").textContent.indexOf("Sincronizado")>=0`, "admin sincroniza");
+  check(true, "la contraseña de administración abre a cualquier nadador");
+
+  // si se cambia la contraseña/PIN guardado, el servidor lo rechaza y la app lo vuelve a pedir
+  ADMIN = "clave-admin-nueva";
+  await ev(`document.dispatchEvent(new Event("visibilitychange"))`);
+  await until(`document.getElementById("loginError").textContent.indexOf("PIN incorrecto")>=0`, "PIN rechazado");
+  check((await ev(`document.getElementById("appRoot").style.display`)) === "none", "un PIN rechazado por el servidor vuelve a la pantalla de acceso");
+  check((await ev(`Object.keys(localStorage).filter(function(k){return k.indexOf("cst_pin_v1_")===0}).length`)) === 0, "y se olvida el PIN guardado");
 
   console.log("\n== Modo local (sin Supabase) ==");
   cloudMode = false;
