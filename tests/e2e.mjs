@@ -1,0 +1,192 @@
+// Prueba extremo a extremo con Edge/Chrome headless (CDP) y un Supabase simulado en memoria.`n// Uso: node tests/e2e.mjs   (opcional: BROWSER_PATH=ruta\al\navegador.exe)
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { spawn } from "node:child_process";
+
+const ROOT = path.resolve(process.argv[2] || path.join(import.meta.dirname, ".."));
+const EDGE = process.env.BROWSER_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"; // Edge o Chrome
+const PORT = 8123, CDP = 9333;
+const CODE = "club-secreto-123";
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
+
+// ---- Supabase simulado ----
+const club = { id: "c1", name: "Club de Prueba", members: [{ name: "Arturo", emoji: "🦈" }, { name: "Rubén" }] };
+const rows = new Map(); // "member|id" -> row
+let failing = false, cloudMode = true, rpcLog = [];
+function rpc(fn, b) {
+  if (failing) return [500, "boom"];
+  if (String(b.p_code || "").trim().toLowerCase() !== CODE) return [400, JSON.stringify({ code: "28000", message: "invalid_club_code" })];
+  if (fn === "join_club") return [200, JSON.stringify(club)];
+  if (fn === "pull_member") return [200, JSON.stringify([...rows.entries()].filter(([k]) => k.startsWith(b.p_member + "|")).map(([, v]) => v))];
+  if (fn === "push_member") {
+    if (!club.members.some((m) => m.name === b.p_member)) return [400, "invalid_member"];
+    const k = b.p_member + "|" + b.p_workout_id, cur = rows.get(k);
+    if (!cur || Date.parse(cur.updated_at) < Date.parse(b.p_updated_at))
+      rows.set(k, { workout_id: b.p_workout_id, data: b.p_deleted ? null : b.p_data, deleted: b.p_deleted, updated_at: b.p_updated_at });
+    return [200, ""];
+  }
+  return [404, "?"];
+}
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, "http://x");
+  if (url.pathname.startsWith("/mock/rest/v1/rpc/")) {
+    let body = ""; req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const fn = url.pathname.split("/").pop();
+      const b = JSON.parse(body || "{}"); rpcLog.push(fn);
+      const [code, text] = rpc(fn, b);
+      res.writeHead(code, { "Content-Type": "application/json" }); res.end(text);
+    });
+    return;
+  }
+  if (url.pathname === "/config.js") {
+    res.writeHead(200, { "Content-Type": "text/javascript" });
+    res.end(cloudMode
+      ? `window.APP_CONFIG={appName:"Swim Team",supabaseUrl:"http://localhost:${PORT}/mock",supabaseAnonKey:"test"};`
+      : `window.APP_CONFIG={appName:"Swim Team",supabaseUrl:"",supabaseAnonKey:""};`);
+    return;
+  }
+  let p = path.join(ROOT, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname));
+  if (!p.startsWith(ROOT) || !fs.existsSync(p)) { res.writeHead(404); res.end("nf"); return; }
+  res.writeHead(200, { "Content-Type": MIME[path.extname(p)] || "application/octet-stream" }); res.end(fs.readFileSync(p));
+});
+await new Promise((r) => server.listen(PORT, r));
+
+// ---- Edge + CDP ----
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "edge-e2e-"));
+const edge = spawn(EDGE, ["--headless=new", `--remote-debugging-port=${CDP}`, `--user-data-dir=${profile}`, "--no-first-run", "--disable-gpu", "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let targets;
+for (let i = 0; i < 50; i++) { try { targets = await (await fetch(`http://localhost:${CDP}/json/list`)).json(); if (targets.find((t) => t.type === "page")) break; } catch {} await sleep(200); }
+const ws = new WebSocket(targets.find((t) => t.type === "page").webSocketDebuggerUrl);
+await new Promise((r) => (ws.onopen = r));
+let id = 0; const pend = new Map();
+const consoleErrors = [];
+ws.onmessage = (m) => {
+  const d = JSON.parse(m.data);
+  if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
+  if (d.method === "Runtime.exceptionThrown") consoleErrors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
+};
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+await send("Runtime.enable"); await send("Page.enable");
+const ev = async (expr) => { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(expr + " -> " + JSON.stringify(r.result.exceptionDetails.exception?.description)); return r.result.result.value; };
+const nav = async () => { await send("Page.navigate", { url: `http://localhost:${PORT}/` }); await sleep(900); };
+const until = async (expr, what, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await ev(expr)) return; } catch {} await sleep(150); } throw new Error("timeout: " + what); };
+
+let pass = 0, fail = 0;
+const check = (ok, name, extra = "") => { (ok ? pass++ : fail++); console.log((ok ? "  ✔ " : "  ✘ ") + name + (ok ? "" : "  " + extra)); };
+const WK = "wk-2026-12-13-b";
+const stored = () => ev(`(function(){var k=Object.keys(localStorage).filter(function(k){return k.indexOf("cst_workouts_v2_")===0})[0];return k?JSON.parse(localStorage.getItem(k)):null})()`);
+const status = () => ev(`document.getElementById("syncStatus").textContent`);
+
+try {
+  console.log("\n== Modo nube ==");
+  await nav();
+  await until(`document.getElementById("stepCode").style.display===""`, "paso código");
+  check(true, "arranca mostrando el paso del código");
+
+  await ev(`document.getElementById("clubCodeInput").value="mal";document.getElementById("clubCodeBtn").click()`);
+  await until(`document.getElementById("loginError").textContent.indexOf("incorrecto")>=0`, "error de código");
+  check(true, "código incorrecto muestra error");
+
+  await ev(`document.getElementById("clubCodeInput").value=" ${CODE.toUpperCase()} ";document.getElementById("clubCodeBtn").click()`);
+  await until(`document.querySelectorAll("#loginGrid .login-btn").length===2`, "lista de miembros");
+  check(true, "código correcto (sin distinguir mayúsculas) muestra los miembros del servidor");
+  check((await ev(`document.getElementById("loginTitle").textContent`)) === "Club de Prueba", "el título pasa a ser el nombre del club");
+
+  await ev(`document.querySelectorAll("#loginGrid .login-btn")[1].click()`);
+  await until(`document.getElementById("appRoot").style.display==="block" && document.getElementById("workoutList").innerHTML.length>100`, "app cargada");
+  check((await ev(`document.getElementById("fatalError").style.display`)) === "none", "sin error fatal al arrancar");
+  const n = (await stored())?.length;
+  check(n === 28, "los 28 entrenos del club están cargados", "n=" + n);
+  await until(`document.getElementById("syncStatus").textContent.indexOf("Sincronizado")>=0`, "estado sincronizado");
+  check(true, "estado: Sincronizado");
+
+  await ev(`window.csApp.selectWorkout("${WK}"); window.csApp.toggleCheckbox("${WK}","0-0",true); window.csApp.setHeartRate("${WK}","0-0","150")`);
+  await until(`1`, "x"); await sleep(1800);
+  const row = rows.get("Rubén|" + WK);
+  check(row && row.data.progress["0-0"] === true, "el progreso se sube a la nube", JSON.stringify(row)?.slice(0, 120));
+  check(row && !("_u" in row.data) && !("id" in row.data), "no se suben campos internos (id, _u)");
+  check(![...rows.keys()].some((k) => k.startsWith("Arturo|")), "no se mezclan datos entre nadadores");
+
+  // el caso real: limpiar el navegador
+  await ev(`localStorage.clear()`);
+  await nav();
+  await until(`document.getElementById("stepCode").style.display===""`, "tras limpiar pide código");
+  check(true, "tras limpiar el navegador vuelve a pedir el código");
+  await ev(`document.getElementById("clubCodeInput").value="${CODE}";document.getElementById("clubCodeBtn").click()`);
+  await until(`document.querySelectorAll("#loginGrid .login-btn").length===2`, "miembros 2");
+  await ev(`document.querySelectorAll("#loginGrid .login-btn")[1].click()`);
+  await until(`document.getElementById("syncStatus").textContent.indexOf("Sincronizado")>=0`, "sincronizado tras restaurar");
+  await sleep(300);
+  const restored = (await stored()).find((w) => w.id === WK);
+  check(restored?.progress?.["0-0"] === true && restored?.heartRate?.["0-0"] === 150, "el progreso y la FC se recuperan tras limpiar el navegador", JSON.stringify(restored?.progress));
+
+  // sin conexión: se guarda local y se sube al volver
+  failing = true;
+  await ev(`window.csApp.toggleCheckbox("${WK}","0-1",true)`);
+  await sleep(1800);
+  check((await status()).indexOf("pendientes") >= 0, "con el servidor caído muestra «cambios pendientes»", await status());
+  check((await stored()).find((w) => w.id === WK).progress["0-1"] === true, "el cambio queda guardado en local");
+  failing = false;
+  await ev(`window.dispatchEvent(new Event("online"))`);
+  await until(`document.getElementById("syncStatus").textContent.indexOf("Sincronizado")>=0`, "recupera");
+  check(rows.get("Rubén|" + WK).data.progress["0-1"] === true, "al volver la conexión se sube lo pendiente");
+
+  // último cambio gana: otro dispositivo cambia más tarde
+  const r = rows.get("Rubén|" + WK);
+  rows.set("Rubén|" + WK, { ...r, data: { ...r.data, progress: { "0-0": true, "0-1": true, "0-2": true } }, updated_at: new Date(Date.now() + 5000).toISOString() });
+  await ev(`document.dispatchEvent(new Event("visibilitychange"))`);
+  await until(`(function(){var k=Object.keys(localStorage).filter(function(k){return k.indexOf("cst_workouts_v2_")===0})[0];return JSON.parse(localStorage.getItem(k)).filter(function(w){return w.id==="${WK}"})[0].progress["0-2"]===true})()`, "cambio remoto más nuevo");
+  check(true, "un cambio más reciente hecho en otro dispositivo se aplica");
+
+  // crear entreno propio y borrarlo
+  await ev(`document.getElementById("btnAdd").click()`);
+  await ev(`document.getElementById("fTitle").value="Mío";document.getElementById("fPlan").value="## Bloque (200m)\\n- 200m suave\\n\\nTotal: 200m";window.csApp.saveWorkout()`);
+  await sleep(1800);
+  const mine = [...rows.values()].find((v) => v.data && v.data.title === "Mío");
+  check(!!mine, "un entreno propio nuevo se sincroniza");
+
+  // validación de miembro en el servidor y recarga con sesión guardada
+  await nav();
+  await until(`document.getElementById("appRoot").style.display==="block"`, "auto-login");
+  check(true, "recarga con la sesión guardada entra directo");
+
+  console.log("\n== Modo local (sin Supabase) ==");
+  cloudMode = false;
+  await ev(`localStorage.clear()`); await nav();
+  await until(`document.getElementById("stepLocal").style.display===""`, "paso local");
+  await ev(`document.getElementById("localNameInput").value="Marta";document.getElementById("localNameBtn").click()`);
+  await until(`document.getElementById("appRoot").style.display==="block" && document.getElementById("workoutList").innerHTML.length>100`, "app local");
+  check((await status()).indexOf("solo en este navegador") >= 0, "estado: guardado solo en este navegador", await status());
+  check((await ev(`document.getElementById("fatalError").style.display`)) === "none", "sin error fatal");
+  await ev(`window.csApp.toggleCheckbox("${WK}","0-0",true)`);
+  await nav();
+  await until(`document.getElementById("appRoot").style.display==="block"`, "auto-login local");
+  check((await stored()).find((w) => w.id === WK).progress["0-0"] === true, "el progreso local persiste tras recargar");
+
+  // PDF + técnica + generador no deben romper
+  await ev(`window.csApp.openGenerator(); window.csApp.runGenerator()`);
+  await sleep(300);
+  check((await ev(`document.getElementById("fTitle").value.length`)) > 0, "el generador de entrenos funciona");
+  await ev(`window.csApp.closeModal()`);
+  await ev(`window.csApp.switchTab("tecnica")`); await sleep(300);
+  check((await ev(`document.querySelectorAll(".tech-card").length`)) >= 15, "la pestaña Técnica muestra los términos");
+  await ev(`document.querySelector(".tech-details").open = true`); await sleep(400);
+  check((await ev(`document.querySelectorAll(".tech-body svg").length`)) === 1, "al abrir un término se dibuja su animación SVG");
+  await ev(`window.csApp.switchTab("metrics")`); await sleep(300);
+  check((await ev(`document.getElementById("mainPanel").innerHTML.length`)) > 200, "la pestaña Métricas renderiza");
+  await ev(`window.csApp.switchTab("workouts"); window.csApp.exportPdf("${WK}")`); await sleep(1500);
+  check((await ev(`document.getElementById("pdfOverlay").classList.contains("show")`)) === true, "exportar PDF abre la ventana de guardado");
+} catch (e) {
+  fail++; console.log("  ✘ EXCEPCIÓN:", e.message);
+  try { console.log("  estado:", await ev(`JSON.stringify({app:document.getElementById("appRoot").style.display, list:document.getElementById("workoutList").innerHTML.length, listKids:document.querySelectorAll("#workoutList *").length, fatal:document.getElementById("fatalError").textContent, sync:document.getElementById("syncStatus").textContent, keys:Object.keys(localStorage)})`)); } catch {}
+}
+console.log("\nErrores JS no capturados:", consoleErrors.length ? consoleErrors : "ninguno");
+console.log(`\nRESULTADO: ${pass} ok, ${fail} fallos`);
+edge.kill(); server.close();
+setTimeout(() => { try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} process.exit(fail ? 1 : 0); }, 800);
+
+

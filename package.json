@@ -1,0 +1,12 @@
+{
+  "name": "swim-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App de entrenos de natación para clubes: entrenos compartidos, progreso por nadador y sincronización mínima.",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node tests/e2e.mjs"
+  },
+  "engines": { "node": ">=20.11" }
+}
