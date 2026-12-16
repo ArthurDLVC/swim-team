@@ -277,6 +277,8 @@
     font-family:var(--font-body); font-size:14px; background:var(--foam); color:var(--ink);
   }
   textarea{ min-height:190px; resize:vertical; font-family:'SFMono-Regular',Consolas,monospace; font-size:12.5px; line-height:1.5; }
+  /* iOS hace zoom al enfocar un campo con letra menor de 16px y la página se queda ampliada */
+  @media (max-width:820px){ input[type=text], input[type=date], select, textarea, #gDistance{ font-size:16px; } }
   .modal-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
   .btn{
     padding:10px 18px; border-radius:8px; border:none; font-family:var(--font-body); font-weight:600;
@@ -304,6 +306,7 @@
     width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px;
     font-family:var(--font-body); font-size:14px; background:var(--foam); color:var(--ink);
   }
+  @media (max-width:820px){ #gDistance{ font-size:16px; } }
   .material-line{ margin-top:3px; }
   .gen-materials{ display:flex; gap:14px; flex-wrap:wrap; margin:2px 0 4px; }
   .gen-check{ display:flex; align-items:center; gap:6px; margin:0; font-size:13.5px; color:var(--ink); cursor:pointer; }
