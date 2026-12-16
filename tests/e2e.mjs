@@ -213,7 +213,12 @@ try {
   check((await ev(`document.querySelectorAll(".tech-body svg").length`)) === 1, "al abrir un término se dibuja su animación SVG");
   await ev(`window.csApp.switchTab("metrics")`); await sleep(300);
   check((await ev(`document.getElementById("mainPanel").innerHTML.length`)) > 200, "la pestaña Métricas renderiza");
+  // el PDF numera los bloques por orden (1., 2., ...) aunque se repartan en dos columnas
+  await ev(`window.__pdfHeads=[];(function(){var O=window.jspdf.jsPDF;window.jspdf.jsPDF=function(){var d=new (Function.prototype.bind.apply(O,[null].concat([].slice.call(arguments))))();var t=d.text.bind(d);d.text=function(x){var s=Array.isArray(x)?x.join(" "):String(x);if(/^\\d+\\. /.test(s))window.__pdfHeads.push(s);return t.apply(null,arguments)};return d}})()`);
   await ev(`window.csApp.switchTab("workouts"); window.csApp.exportPdf("${WK}")`); await sleep(1500);
+  const heads = await ev(`window.__pdfHeads`);
+  const nBlocks = await ev(`JSON.parse(localStorage.getItem(Object.keys(localStorage).filter(function(k){return k.indexOf("cst_workouts_v2_")===0})[0])).filter(function(w){return w.id==="${WK}"})[0].blocks.length`);
+  check(heads.length === nBlocks && heads.map((h) => parseInt(h)).sort((a, b) => a - b).every((n, i) => n === i + 1), "el PDF numera cada bloque del 1 al " + nBlocks, JSON.stringify(heads));
   check((await ev(`document.getElementById("pdfOverlay").classList.contains("show")`)) === true, "exportar PDF abre la ventana de guardado");
 } catch (e) {
   fail++; console.log("  ✘ EXCEPCIÓN:", e.message);

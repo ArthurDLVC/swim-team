@@ -1042,7 +1042,8 @@
         doc.setFont("helvetica", "bold");
         doc.setFontSize(10*scale);
         doc.setTextColor(255,255,255);
-        doc.text(b.header, x + 6, cy + 11.5*scale);
+        // número de orden del bloque en el entreno (las columnas se reparten por altura, no por orden)
+        doc.text((w.blocks.indexOf(b) + 1) + ". " + b.header, x + 6, cy + 11.5*scale);
         cy += (16*scale) + 4*scale;
 
         b.items.forEach(function(it){
