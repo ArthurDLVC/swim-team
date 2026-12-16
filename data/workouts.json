@@ -2334,5 +2334,253 @@
    "aletas",
    "pullbuoy"
   ]
+ },
+ {
+  "id": "wk-2026-12-18",
+  "title": "Umbral por bloques",
+  "date": "2026-12-18",
+  "pool": "25",
+  "blocks": [
+   {
+    "header": "Calentamiento (400m)",
+    "items": [
+     {
+      "text": "200m suave, estilo libre, sin material",
+      "type": "normal"
+     },
+     {
+      "text": "4x50m con aletas, patada continua, 10\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Bloque técnica + material (400m)",
+    "items": [
+     {
+      "text": "4x50m crol, arrastre de dedos, técnica de rotación de cadera, 15\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "4x50m con aletas, patada lateral, foco en deslizamiento, 15\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Serie principal (800m)",
+    "items": [
+     {
+      "text": "3x100m crol, ritmo umbral, 15\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "100m nado muy suave, soltar músculos",
+      "type": "recovery"
+     },
+     {
+      "text": "3x100m con palas y pullbuoy, ritmo umbral, 15\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "100m nado muy suave, soltar músculos",
+      "type": "recovery"
+     }
+    ]
+   },
+   {
+    "header": "Bloque final (300m)",
+    "items": [
+     {
+      "text": "3x100m con pullbuoy, ritmo suave-moderado, técnica limpia, 15\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Vuelta a la calma (200m)",
+    "items": [
+     {
+      "text": "200m suave combinando crol y espalda, sin material",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Apnea (100m)",
+    "items": [
+     {
+      "text": "4x25m apnea con aletas, nadando suave sin respirar, con un compañero vigilando, 30\" descanso",
+      "type": "normal"
+     }
+    ]
+   }
+  ],
+  "total": 2200,
+  "progress": {},
+  "material": [
+   "aletas",
+   "palas",
+   "pullbuoy"
+  ]
+ },
+ {
+  "id": "wk-2026-12-19",
+  "title": "Ritmo moderado y velocidad",
+  "date": "2026-12-19",
+  "pool": "25",
+  "blocks": [
+   {
+    "header": "Calentamiento (400m)",
+    "items": [
+     {
+      "text": "300m suave, estilo libre, respiración cada 3 brazadas",
+      "type": "normal"
+     },
+     {
+      "text": "4x25m con aletas, patada continua, 10\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Bloque técnica + material (500m)",
+    "items": [
+     {
+      "text": "4x50m crol catch-up, 15\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "4x50m con palas, técnica de entrada de mano, 15\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "2x50m crol, técnica limpia, 15\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Serie principal (1000m)",
+    "items": [
+     {
+      "text": "2x400m crol, ritmo moderado-constante, 30\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "8x25m rápidos SIN material, velocidad pura, 20\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Bloque final (300m)",
+    "items": [
+     {
+      "text": "6x50m con palas, ritmo suave-moderado, técnica limpia, 15\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Vuelta a la calma (200m)",
+    "items": [
+     {
+      "text": "200m suave combinando crol y espalda, sin material",
+      "type": "normal"
+     }
+    ]
+   }
+  ],
+  "total": 2400,
+  "progress": {},
+  "material": [
+   "aletas",
+   "palas"
+  ]
+ },
+ {
+  "id": "wk-2026-12-20",
+  "title": "Volumen aeróbico y técnica",
+  "date": "2026-12-20",
+  "pool": "25",
+  "blocks": [
+   {
+    "header": "Calentamiento (500m)",
+    "items": [
+     {
+      "text": "300m suave, estilo libre, sin material",
+      "type": "normal"
+     },
+     {
+      "text": "4x50m con pullbuoy, respiración bilateral, 10\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Bloque técnica + material (500m)",
+    "items": [
+     {
+      "text": "4x50m crol, sculling al frente y nado, 15\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "4x50m crol cremallera, técnica de rotación de cadera, 15\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "2x50m crol, 6 patadas + 1 brazada, 15\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Serie principal (900m)",
+    "items": [
+     {
+      "text": "3x200m crol, ritmo suave-constante, 25\" descanso",
+      "type": "normal"
+     },
+     {
+      "text": "300m con pullbuoy, ritmo moderado-constante",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Bloque final (300m)",
+    "items": [
+     {
+      "text": "6x50m con aletas, ritmo suave-moderado, técnica limpia, 15\" descanso",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Vuelta a la calma (200m)",
+    "items": [
+     {
+      "text": "200m suave combinando crol y espalda, sin material",
+      "type": "normal"
+     }
+    ]
+   },
+   {
+    "header": "Apnea (100m)",
+    "items": [
+     {
+      "text": "4x25m apnea con aletas, nadando suave sin respirar, con un compañero vigilando, 30\" descanso",
+      "type": "normal"
+     }
+    ]
+   }
+  ],
+  "total": 2500,
+  "progress": {},
+  "material": [
+   "aletas",
+   "pullbuoy"
+  ]
  }
 ]
