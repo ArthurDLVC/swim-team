@@ -700,7 +700,7 @@
     html += '<div class="print-header"><strong>' + escapeHtml(appName()) + '</strong>' + (CFG.venue ? ' · ' + escapeHtml(CFG.venue) : '') + '</div>';
     html += '<div class="workout-header">';
     html += '  <div><h2>'+escapeHtml(w.title)+'</h2><p class="meta">'+poolMetaLine+' · '+formatDate(w.date)+' · '+w.total+'m totales</p><p class="meta material-line">🧰 Material: '+escapeHtml(materialText(w))+'</p></div>';
-    html += '  <div style="display:flex; gap:8px;" class="no-print">';
+    html += '  <div style="display:flex; flex-wrap:wrap; gap:8px;" class="no-print">';
     html += '    <button class="icon-btn" onclick="window.csApp.exportPdf(\''+w.id+'\')">Descargar PDF</button>';
     html += '    <button class="icon-btn" onclick="window.csApp.openEditModal(\''+w.id+'\')">Editar</button>';
     html += '    <button class="icon-btn" onclick="window.csApp.completeWorkout(\''+w.id+'\')">Completar entreno</button>';
