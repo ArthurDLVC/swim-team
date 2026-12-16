@@ -2217,7 +2217,10 @@
   function buildLoginGrid(){
     var grid = $("loginGrid");
     grid.innerHTML = "";
-    members.forEach(function(m){
+    // lista ordenada alfabéticamente (sin tener en cuenta tildes ni mayúsculas)
+    members.slice().sort(function(x, y){
+      return String(x.name || "").localeCompare(String(y.name || ""), "es", { sensitivity: "base" });
+    }).forEach(function(m){
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "login-btn";

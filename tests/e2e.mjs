@@ -100,7 +100,8 @@ try {
   await until(`document.getElementById("appRoot").style.display==="block" && document.getElementById("workoutList").innerHTML.length>100`, "app cargada");
   check((await ev(`document.getElementById("fatalError").style.display`)) === "none", "sin error fatal al arrancar");
   const n = (await stored())?.length;
-  check(n === 28, "los 28 entrenos del club están cargados", "n=" + n);
+  const expected = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "data", "workouts.json"), "utf8")).length;
+  check(n === expected, `los ${expected} entrenos del club están cargados`, "n=" + n);
   await until(`document.getElementById("syncStatus").textContent.indexOf("Sincronizado")>=0`, "estado sincronizado");
   check(true, "estado: Sincronizado");
 
