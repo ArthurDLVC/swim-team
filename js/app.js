@@ -2126,7 +2126,7 @@
 
   // ---------- generador automático de entrenos ----------
   // Reglas propias (sin IA): reparte la distancia total en bloques según el
-  // objetivo y usa solo el material marcado. Siempre piscina de 25m y
+  // objetivo y usa solo el material marcado. Piscina de 25m o de 50m y
   // distancias múltiplos de 50m, con la suma exacta igual a la pedida.
   function r50(x){ return Math.round(x/50)*50; }
   function clampN(x, a, b){ return Math.max(a, Math.min(b, x)); }
@@ -2266,13 +2266,28 @@
       { needs: [], dists: [100,50], rest: "15", desc: "crol, ritmo suave-moderado, técnica limpia" }
     ],
     regeneracion: [
-      { needs: [], dists: [100], rest: "20", desc: "4 estilos (25m mariposa / 25m espalda / 25m braza / 25m crol), técnica limpia" },
+      { needs: [], dists: [100], rest: "20", desc: "4 estilos (25m mariposa / 25m espalda / 25m braza / 25m crol), técnica limpia",
+        p50: { dists: [200], desc: "4 estilos (50m mariposa / 50m espalda / 50m braza / 50m crol), técnica limpia" } },
       { needs: [], dists: [50,100], rest: "15", desc: "espalda y crol alternando 25m, deslizamiento" },
       { needs: ["pullbuoy"], dists: [100,50], rest: "15", desc: "con pullbuoy suave, técnica de respiración" }
     ]
   };
 
-  function generateWorkoutPlan(totalM, objective, mat){
+  // En piscina de 50m no se pueden nadar tramos de 25m: pasan a 50m, los cambios "cada 25m"
+  // a "cada 50m" y el 4 estilos de 100m (25m cada uno) a 200m (50m cada uno).
+  function adaptVariants(list, pool){
+    if(pool !== 50) return list;
+    return list.map(function(v){
+      var dists = [];
+      (v.p50 && v.p50.dists || v.dists).forEach(function(d){ var x = d === 25 ? 50 : d; if(dists.indexOf(x) === -1) dists.push(x); });
+      var desc = (v.p50 && v.p50.desc) || String(v.desc).replace("cada 25m", "cada 50m").replace("alternando 25m", "alternando 50m");
+      return Object.assign({}, v, { dists: dists, desc: desc });
+    });
+  }
+
+  function generateWorkoutPlan(totalM, objective, mat, poolM){
+    var pool = poolM === 50 ? 50 : 25;
+    function av(list){ return adaptVariants(list, pool); }
     var D = clampN(r50(totalM), 600, 6000);
     var regen = objective === "regeneracion";
     var w = clampN(r50(D*0.17), 200, 600);
@@ -2297,20 +2312,20 @@
 
     if(t > 0){
       blocks.push({ name: mat.length ? "Bloque técnica + material" : "Bloque técnica",
-                    lines: placeBlock(GEN_TECH[objective], t, mat, 3) });
+                    lines: placeBlock(av(GEN_TECH[objective]), t, mat, 3) });
     }
 
     if(objective === "velocidad"){
       var u = m >= 500 ? Math.round(m*0.55/100)*100 : 0;
       var s = m - u;
-      if(u > 0) blocks.push({ name: "Serie principal · umbral", lines: placeBlock(GEN_MAIN.umbral, u, mat, u >= 800 ? 2 : 1, 100) });
-      blocks.push({ name: u > 0 ? "Serie principal · velocidad" : "Serie principal", lines: placeBlock(GEN_MAIN.sprint, s, mat, s >= 600 ? 2 : 1) });
+      if(u > 0) blocks.push({ name: "Serie principal · umbral", lines: placeBlock(av(GEN_MAIN.umbral), u, mat, u >= 800 ? 2 : 1, 100) });
+      blocks.push({ name: u > 0 ? "Serie principal · velocidad" : "Serie principal", lines: placeBlock(av(GEN_MAIN.sprint), s, mat, s >= 600 ? 2 : 1) });
     } else {
-      blocks.push({ name: "Serie principal", lines: placeBlock(GEN_MAIN[objective], m, mat, m >= 1000 ? 2 : (regen && m >= 600 ? 2 : 1), 100) });
+      blocks.push({ name: "Serie principal", lines: placeBlock(av(GEN_MAIN[objective]), m, mat, m >= 1000 ? 2 : (regen && m >= 600 ? 2 : 1), 100) });
     }
 
     if(f > 0){
-      blocks.push({ name: "Bloque final", lines: placeBlock(GEN_FINAL[objective], f, mat, 2) });
+      blocks.push({ name: "Bloque final", lines: placeBlock(av(GEN_FINAL[objective]), f, mat, 2) });
     }
     blocks.push({ name: "Vuelta a la calma", lines: [c + "m suave combinando estilos, sin material"] });
 
@@ -2364,11 +2379,12 @@
     if(document.getElementById("gMatPalas").checked) mat.push("palas");
     if(document.getElementById("gMatPullbuoy").checked) mat.push("pullbuoy");
     var date = document.getElementById("gDate").value || new Date().toISOString().slice(0,10);
-    var res = generateWorkoutPlan(dist, objective, mat);
+    var pool = parseInt(document.getElementById("gPool").value, 10) === 50 ? 50 : 25;
+    var res = generateWorkoutPlan(dist, objective, mat, pool);
     closeGenerator();
     openAddModal(date);
     document.getElementById("fTitle").value = res.title;
-    document.getElementById("fPool").value = "25";
+    document.getElementById("fPool").value = String(pool);
     document.getElementById("fPlan").value = res.plan;
     materialTouchedFlag = false;
     syncMaterialFromPlan();

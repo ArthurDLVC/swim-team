@@ -298,6 +298,26 @@ try {
   check((await ev(`document.getElementById("gDate").value`)) === "2026-12-25", "el generador conserva la fecha del día pulsado en el calendario");
   await ev(`window.csApp.runGenerator()`);
   check((await ev(`document.getElementById("fDate").value`)) === "2026-12-25", "y el entreno generado queda en esa fecha");
+  await ev(`window.csApp.closeModal()`);
+  // piscina de 25m o 50m: en 50m no hay tramos de 25m y los metros siempre cuadran
+  const gen = (dist, obj, mats, pool) => ev(`(function(){
+    document.getElementById("gDistance").value=${dist}; document.getElementById("gObjective").value="${obj}";
+    document.getElementById("gMatAletas").checked=${mats}; document.getElementById("gMatPalas").checked=${mats}; document.getElementById("gMatPullbuoy").checked=${mats};
+    document.getElementById("gPool").value="${pool}"; window.csApp.openGenerator(); window.csApp.runGenerator();
+    var r={plan:document.getElementById("fPlan").value,pool:document.getElementById("fPool").value}; window.csApp.closeModal(); return r })()`);
+  let bad50 = [], badTotal = [], badPool = [], nGen = 0, saw25in25 = false;
+  for (const pool of [25, 50]) for (const obj of ["velocidad", "resistencia", "regeneracion"]) for (const dist of [800, 1500, 2000, 2250, 3000, 4500]) for (const mats of [true, false]) for (let rep = 0; rep < 6; rep++) {
+    const r = await gen(dist, obj, mats, pool); nGen++;
+    const total = parseInt(/Total: (\d+)m/.exec(r.plan)[1], 10);
+    if (r.pool !== String(pool)) badPool.push(`${pool}/${obj}/${dist}`);
+    if (total !== dist) badTotal.push(`${pool}m ${obj} ${dist}: ${total}`);
+    if (pool === 50 && /(^|[^\d])25m/.test(r.plan)) bad50.push(`${obj} ${dist}\n${r.plan}`);
+    if (pool === 25 && /(^|[^\d])25m/.test(r.plan)) saw25in25 = true;
+  }
+  check(badPool.length === 0, "el entreno generado guarda la piscina elegida (25 o 50)", badPool.slice(0, 3).join(" | "));
+  check(badTotal.length === 0, `los metros siempre cuadran con lo pedido (${nGen} entrenos probados en 25m y 50m)`, badTotal.slice(0, 3).join(" | "));
+  check(bad50.length === 0, "en piscina de 50m no aparece ningún tramo de 25m", bad50[0]);
+  check(saw25in25, "en piscina de 25m siguen saliendo tramos de 25m (no se ha roto)");
   await sleep(300);
   check((await ev(`document.getElementById("fTitle").value.length`)) > 0, "el generador de entrenos funciona");
   await ev(`window.csApp.closeModal()`);
