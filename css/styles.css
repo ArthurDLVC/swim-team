@@ -52,10 +52,11 @@
     font-size:clamp(32px,5vw,52px); margin:0; line-height:0.95;
   }
   .brand p{ margin:4px 0 0; color:#BFE0E6; font-size:14px; }
+  .hero-tools{ display:flex; align-items:center; gap:10px; flex:0 0 auto; }
   .theme-toggle{
     background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.25);
-    color:#fff; border-radius:999px; padding:8px 14px; font-size:13px; cursor:pointer;
-    font-family:var(--font-body);
+    color:#fff; border-radius:50%; width:30px; height:30px; padding:0; font-size:14px; line-height:1;
+    cursor:pointer; font-family:var(--font-body); display:inline-flex; align-items:center; justify-content:center;
   }
   .theme-toggle:hover{ background:rgba(255,255,255,0.16); }
   .sync-status{ margin:8px 0 0; font-size:12px; color:#9FCBD0; }
@@ -149,6 +150,28 @@
   }
   .workout-header h2{ font-family:var(--font-display); font-size:30px; color:var(--heading); margin:0; letter-spacing:0.3px; }
   .workout-header .meta{ color:var(--ink-soft); font-size:13.5px; margin-top:2px; }
+  /* barra de acciones del entreno */
+  .workout-actions{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin:0 0 16px; }
+  .act{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:38px;
+    padding:8px 14px; border-radius:10px; border:1px solid var(--line); background:var(--foam); color:var(--ink);
+    font-family:var(--font-body); font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap;
+  }
+  .act:hover{ border-color:var(--teal); color:var(--teal); background:var(--teal-light); }
+  .act-primary{ background:var(--teal); border-color:var(--teal); color:#fff; }
+  .act-primary:hover{ background:#0C7A78; border-color:#0C7A78; color:#fff; }
+  .act-group{ display:flex; gap:8px; }
+  .act-end{ margin-left:auto; }
+  .act-quiet{ background:none; color:var(--ink-soft); font-weight:500; }
+  .act-danger:hover{ border-color:var(--danger); color:var(--danger); background:none; }
+  .act.danger-confirm{ background:var(--danger); border-color:var(--danger); color:#fff; font-weight:700; }
+  .act.danger-confirm:hover{ background:#A8351F; border-color:#A8351F; color:#fff; }
+  @media (max-width:560px){
+    .workout-actions{ display:grid; grid-template-columns:1fr; }
+    .act-group{ display:grid; grid-template-columns:1fr 1fr; }
+    .act-end{ margin-left:0; }
+    .act{ padding:8px 8px; white-space:normal; text-align:center; }
+  }
   .icon-btn{
     background:none; border:1px solid var(--line); color:var(--ink-soft); border-radius:8px;
     padding:6px 10px; font-size:12.5px; cursor:pointer; font-family:var(--font-body);
@@ -450,9 +473,10 @@
   .login-btn:focus-visible{ outline:2px solid var(--teal); outline-offset:1px; }
   .login-btn:hover{ border-color:var(--teal); background:var(--teal-light); color:var(--teal); }
   .switch-user{
-    background:none; border:none; color:#BFE0E6; font-size:11.5px; text-decoration:underline;
-    cursor:pointer; font-family:var(--font-body); margin-top:6px; padding:0;
+    background:none; border:1px solid rgba(255,255,255,0.25); color:#BFE0E6; font-size:12px;
+    border-radius:999px; padding:5px 11px; cursor:pointer; font-family:var(--font-body);
   }
+  .switch-user:hover{ background:rgba(255,255,255,0.12); color:#fff; }
 
   .print-header{ display:none; }
 

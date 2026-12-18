@@ -56,7 +56,10 @@
     else{ document.documentElement.removeAttribute("data-theme"); }
     var btn = document.getElementById("themeToggle");
     var isDark = t === "dark" || (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    btn.textContent = isDark ? "☀️ Modo claro" : "🌙 Modo oscuro";
+    // botón pequeño solo con icono: muestra el modo al que se cambia
+    btn.textContent = isDark ? "☀️" : "🌙";
+    var label = isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
+    btn.title = label; btn.setAttribute("aria-label", label);
   }
   function loadTheme(){
     try{
@@ -754,16 +757,22 @@
     html += '<div class="print-header"><strong>' + escapeHtml(appName()) + '</strong>' + (CFG.venue ? ' · ' + escapeHtml(CFG.venue) : '') + '</div>';
     html += '<div class="workout-header">';
     html += '  <div><h2>'+escapeHtml(w.title)+'</h2><p class="meta">'+poolMetaLine+' · '+formatDate(w.date)+' · '+w.total+'m totales</p><p class="meta material-line">🧰 Material: '+escapeHtml(materialText(w))+'</p></div>';
-    html += '  <div style="display:flex; flex-wrap:wrap; gap:8px;" class="no-print">';
-    html += '    <button class="icon-btn" onclick="window.csApp.exportPdf(\''+w.id+'\')">Descargar PDF</button>';
-    html += '    <button class="icon-btn" onclick="window.csApp.openEditModal(\''+w.id+'\')">Editar</button>';
-    html += '    <button class="icon-btn" onclick="window.csApp.completeWorkout(\''+w.id+'\')">Completar entreno</button>';
-    html += '    <button class="icon-btn" onclick="window.csApp.resetProgress(\''+w.id+'\')">Reiniciar progreso</button>';
+    html += '</div>';
+
+    // acciones: lo principal destacado, lo secundario agrupado y lo destructivo apartado
+    html += '<div class="workout-actions no-print">';
+    html += '  <button class="act act-primary" onclick="window.csApp.completeWorkout(\''+w.id+'\')">✓ Completar entreno</button>';
+    html += '  <div class="act-group">';
+    html += '    <button class="act" onclick="window.csApp.exportPdf(\''+w.id+'\')">⬇ Descargar PDF</button>';
+    html += '    <button class="act" onclick="window.csApp.openEditModal(\''+w.id+'\')">✎ Editar</button>';
+    html += '  </div>';
+    html += '  <div class="act-group act-end">';
     if(pendingDeleteId === w.id){
-      html += '    <button class="icon-btn danger-confirm" onclick="window.csApp.deleteWorkout(\''+w.id+'\')">¿Seguro? Sí, eliminar</button>';
-      html += '    <button class="icon-btn" onclick="window.csApp.cancelDelete()">Cancelar</button>';
+      html += '    <button class="act danger-confirm" onclick="window.csApp.deleteWorkout(\''+w.id+'\')">¿Seguro? Sí, eliminar</button>';
+      html += '    <button class="act act-quiet" onclick="window.csApp.cancelDelete()">Cancelar</button>';
     } else {
-      html += '    <button class="icon-btn" onclick="window.csApp.deleteWorkout(\''+w.id+'\')">Eliminar</button>';
+      html += '    <button class="act act-quiet" onclick="window.csApp.resetProgress(\''+w.id+'\')">↺ Reiniciar progreso</button>';
+      html += '    <button class="act act-quiet act-danger" onclick="window.csApp.deleteWorkout(\''+w.id+'\')">🗑 Eliminar</button>';
     }
     html += '  </div>';
     html += '</div>';

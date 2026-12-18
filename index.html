@@ -54,9 +54,9 @@
       <h1 id="appTitle">Swim Team</h1>
       <p>Swimmer: <span id="swimmerName">—</span></p>
     </div>
-    <div style="display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
-      <button class="theme-toggle" id="themeToggle" type="button" onclick="window.csApp.toggleTheme()">🌙 Modo oscuro</button>
-      <button class="switch-user" id="switchUserBtn" type="button" onclick="window.csApp.switchUser()">Cambiar de nadador</button>
+    <div class="hero-tools">
+      <button class="theme-toggle" id="themeToggle" type="button" title="Cambiar a modo claro" aria-label="Cambiar a modo claro" onclick="window.csApp.toggleTheme()">☀️</button>
+      <button class="switch-user" id="switchUserBtn" type="button" onclick="window.csApp.switchUser()">Cerrar sesión</button>
     </div>
   </div>
   <p class="sync-status" id="syncStatus">Conectando…</p>
