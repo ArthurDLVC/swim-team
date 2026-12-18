@@ -133,7 +133,7 @@
   var flushTimer = null, busy = false, resync = false;
   var SEEDS = [];
 
-  function appName(){ return (club && club.name) || CFG.appName || "Swim Team"; }
+  function appName(){ return (club && club.name) || CFG.appName || "Lane Up"; }
   function scopeKey(){ return (club ? club.id : "local") + "_" + sanitizeUser(currentUser); }
   function storageKey(){ return "cst_workouts_v2_" + scopeKey(); }
   function outboxKey(){ return "cst_outbox_v2_" + scopeKey(); }
@@ -2545,7 +2545,7 @@
     var n = appName();
     $("loginTitle").textContent = n;
     $("appTitle").textContent = n;
-    document.title = n;
+    document.title = (n === "Lane Up") ? "Lane Up · Level up your lane" : n + " · Lane Up";
   }
 
   function buildLoginGrid(){

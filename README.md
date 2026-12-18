@@ -1,4 +1,6 @@
-# Swim Team
+# Lane Up
+
+**Level up your lane.**
 
 App web de entrenos de natación para clubes. Los miembros entran con el **código del club**, su **nombre** y su **PIN**, ven todos los entrenos del club, marcan su progreso serie a serie y anotan su frecuencia cardíaca. El progreso se sincroniza en la nube, así que no se pierde si se limpia el navegador ni al cambiar de dispositivo.
 
@@ -72,7 +74,7 @@ Edita `config.js`:
 
 ```js
 window.APP_CONFIG = {
-  appName: "Swim Team",
+  appName: "Lane Up",
   venue: "",                                   // opcional, sale en la cabecera impresa
   supabaseUrl: "https://TU-PROYECTO.supabase.co",
   supabaseAnonKey: "tu-clave-publica"

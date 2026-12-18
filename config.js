@@ -5,7 +5,7 @@
 // Si supabaseUrl y supabaseAnonKey están vacíos, la app funciona en modo local:
 // cada nadador guarda sus datos solo en su navegador, sin sincronización.
 window.APP_CONFIG = {
-  appName: "Swim Team",        // se sustituye por el nombre del club al entrar
+  appName: "Lane Up",           // se sustituye por el nombre del club al entrar
   venue: "",                   // opcional: instalación que aparece en la cabecera impresa
   supabaseUrl: "https://gwqxfrivhbgsqkwvytjc.supabase.co",
   supabaseAnonKey: "sb_publishable_5qhQD2IMCPRowukS_qBk-A_HpttpS-k"  // clave pública (anon o publishable)

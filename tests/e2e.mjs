@@ -66,8 +66,8 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/config.js") {
     res.writeHead(200, { "Content-Type": "text/javascript" });
     res.end(cloudMode
-      ? `window.APP_CONFIG={appName:"Swim Team",supabaseUrl:"http://localhost:${PORT}/mock",supabaseAnonKey:"test"};`
-      : `window.APP_CONFIG={appName:"Swim Team",supabaseUrl:"",supabaseAnonKey:""};`);
+      ? `window.APP_CONFIG={appName:"Lane Up",supabaseUrl:"http://localhost:${PORT}/mock",supabaseAnonKey:"test"};`
+      : `window.APP_CONFIG={appName:"Lane Up",supabaseUrl:"",supabaseAnonKey:""};`);
     return;
   }
   let p = path.join(ROOT, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname));

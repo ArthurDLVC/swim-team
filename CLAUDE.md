@@ -1,4 +1,6 @@
-# Swim Team — instrucciones para Claude
+# Lane Up — instrucciones para Claude
+
+Lema: **Level up your lane**.
 
 App de entrenos de natación para un club. Estática (HTML/CSS/JS sin build) + Supabase. Mira `README.md` para la arquitectura.
 
