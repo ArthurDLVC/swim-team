@@ -88,8 +88,7 @@
       <button class="tab-btn" id="tabTecnica" onclick="window.csApp.switchTab('tecnica')">Técnica</button>
     </div>
     <div class="workout-list" id="workoutList"></div>
-    <button class="btn-new" id="btnAdd" type="button" onclick="window.csApp.openAddModal()">+ Nuevo entreno</button>
-    <button class="btn-gen" id="btnGen" type="button" onclick="window.csApp.openGenerator()">✨ Generar entreno automático</button>
+    <button class="btn-new" id="btnAdd" type="button" onclick="window.csApp.openNewWorkout()">+ Nuevo entreno</button>
   </aside>
 
   <main id="mainPanel"></main>
@@ -140,6 +139,28 @@ Total: 2100m"></textarea>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="btnCancel" type="button" onclick="window.csApp.closeModal()">Cancelar</button>
       <button class="btn btn-primary" id="btnSave" type="button" onclick="window.csApp.saveWorkout()">Guardar entreno</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="newChoiceOverlay" onclick="if(event.target===this) window.csApp.closeNewChoice()">
+  <div class="modal">
+    <h3>Nuevo entreno</h3>
+    <p class="hint" style="margin:0 0 14px;">¿Cómo quieres crearlo?</p>
+    <div class="choice-grid">
+      <button class="choice-btn" id="chooseManual" type="button" onclick="window.csApp.chooseManual()">
+        <span class="choice-icon">✍️</span>
+        <span class="choice-title">Manual</span>
+        <span class="choice-sub">Escribes o pegas el plan tú mismo</span>
+      </button>
+      <button class="choice-btn" id="chooseAuto" type="button" onclick="window.csApp.chooseAuto()">
+        <span class="choice-icon">✨</span>
+        <span class="choice-title">Automático</span>
+        <span class="choice-sub">Eliges distancia, objetivo y material</span>
+      </button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" onclick="window.csApp.closeNewChoice()">Cancelar</button>
     </div>
   </div>
 </div>

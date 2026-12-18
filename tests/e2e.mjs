@@ -176,7 +176,12 @@ try {
   check(true, "un cambio más reciente hecho en otro dispositivo se aplica");
 
   // crear entreno propio y borrarlo
+  check((await ev(`!document.getElementById("btnGen")`)) === true, "ya no hay un botón suelto de «Generar entreno automático»");
   await ev(`document.getElementById("btnAdd").click()`);
+  await until(`document.getElementById("newChoiceOverlay").classList.contains("show")`, "pregunta manual o automático");
+  check(true, "«Nuevo entreno» pregunta si se crea manual o automático");
+  await ev(`document.getElementById("chooseManual").click()`);
+  check((await ev(`document.getElementById("overlay").classList.contains("show") && !document.getElementById("newChoiceOverlay").classList.contains("show")`)) === true, "«Manual» abre el formulario del entreno");
   await ev(`document.getElementById("fTitle").value="Mío";document.getElementById("fPlan").value="## Bloque (200m)\\n- 200m suave\\n\\nTotal: 200m";window.csApp.saveWorkout()`);
   await sleep(1800);
   const mine = [...rows.values()].find((v) => v.data && v.data.title === "Mío");
@@ -287,7 +292,12 @@ try {
   check((await ev(`!!document.getElementById("commentsSection")`)) === false, "en modo local no se muestra el hilo de comentarios");
 
   // PDF + técnica + generador no deben romper
-  await ev(`window.csApp.openGenerator(); window.csApp.runGenerator()`);
+  await ev(`document.getElementById("btnAdd").click(); document.getElementById("chooseAuto").click()`);
+  check((await ev(`document.getElementById("genOverlay").classList.contains("show") && !document.getElementById("newChoiceOverlay").classList.contains("show")`)) === true, "«Automático» abre el generador");
+  await ev(`window.csApp.closeGenerator(); window.csApp.openNewWorkout("2026-12-25"); document.getElementById("chooseAuto").click()`);
+  check((await ev(`document.getElementById("gDate").value`)) === "2026-12-25", "el generador conserva la fecha del día pulsado en el calendario");
+  await ev(`window.csApp.runGenerator()`);
+  check((await ev(`document.getElementById("fDate").value`)) === "2026-12-25", "y el entreno generado queda en esa fecha");
   await sleep(300);
   check((await ev(`document.getElementById("fTitle").value.length`)) > 0, "el generador de entrenos funciona");
   await ev(`window.csApp.closeModal()`);

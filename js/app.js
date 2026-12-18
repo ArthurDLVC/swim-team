@@ -483,8 +483,6 @@
 
     var btnAdd = document.getElementById("btnAdd");
     if(btnAdd) btnAdd.style.display = (sidebarView === "workouts") ? "" : "none";
-    var btnGen = document.getElementById("btnGen");
-    if(btnGen) btnGen.style.display = (sidebarView === "workouts") ? "" : "none";
 
     var list = document.getElementById("workoutList");
     if(sidebarView !== "workouts"){
@@ -1108,11 +1106,11 @@
       if(dayWorkouts.length === 0){
         var isWorkoutDay = (idx === 4 || idx === 6); // viernes o domingo
         if(isWorkoutDay){
-          html += '<button class="cal-pending" onclick="window.csApp.openAddModal(this.dataset.date)" data-date="'+iso+'">';
+          html += '<button class="cal-pending" onclick="window.csApp.openNewWorkout(this.dataset.date)" data-date="'+iso+'">';
           html += '<span class="cal-pending-title">Entreno pendiente</span>';
           html += '<span class="cal-pending-sub">Pídeselo a Claude</span></button>';
         } else {
-          html += '<button class="cal-empty" onclick="window.csApp.openAddModal(this.dataset.date)" data-date="'+iso+'">+ entreno</button>';
+          html += '<button class="cal-empty" onclick="window.csApp.openNewWorkout(this.dataset.date)" data-date="'+iso+'">+ entreno</button>';
         }
       }
       html += '</div>';
@@ -2332,8 +2330,26 @@
     return { title: "Entreno " + label.toLowerCase(), plan: plan.join("\n"), total: total };
   }
 
-  function openGenerator(){
-    document.getElementById("gDate").value = new Date().toISOString().slice(0,10);
+  // "Nuevo entreno" pregunta primero si se hace a mano o automático (conserva la fecha del día pulsado)
+  var pendingNewDate = null;
+  function openNewWorkout(prefillDate){
+    pendingNewDate = prefillDate || null;
+    document.getElementById("newChoiceOverlay").classList.add("show");
+  }
+  function closeNewChoice(){
+    document.getElementById("newChoiceOverlay").classList.remove("show");
+  }
+  function chooseManual(){
+    closeNewChoice();
+    openAddModal(pendingNewDate || undefined);
+  }
+  function chooseAuto(){
+    closeNewChoice();
+    openGenerator(pendingNewDate || undefined);
+  }
+
+  function openGenerator(prefillDate){
+    document.getElementById("gDate").value = prefillDate || new Date().toISOString().slice(0,10);
     document.getElementById("genOverlay").classList.add("show");
   }
   function closeGenerator(){
@@ -2385,6 +2401,10 @@
     copyWorkoutText: copyWorkoutText,
     markMaterialTouched: markMaterialTouched,
     syncMaterialFromPlan: syncMaterialFromPlan,
+    openNewWorkout: openNewWorkout,
+    closeNewChoice: closeNewChoice,
+    chooseManual: chooseManual,
+    chooseAuto: chooseAuto,
     openGenerator: openGenerator,
     closeGenerator: closeGenerator,
     runGenerator: runGenerator,
