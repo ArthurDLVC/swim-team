@@ -2273,6 +2273,66 @@
     ]
   };
 
+  // Plantillas adicionales para dar variedad. Los ejercicios técnicos usan los nombres exactos
+  // del glosario (GLOSSARY) para que la app les asocie su explicación y su animación.
+  GEN_TECH.velocidad.push(
+    { needs: [], dists: [50,100], rest: "15", desc: "crol catch-up, foco en deslizamiento" },
+    { needs: [], dists: [25,50], rest: "15", desc: "crol con puño cerrado, foco en agarre" },
+    { needs: ["aletas"], dists: [50], rest: "15", desc: "con aletas, patada lateral, foco en deslizamiento" },
+    { needs: [], dists: [50,100], rest: "20", desc: "crol, 6 patadas + 1 brazada, técnica de rotación de cadera" },
+    { needs: [], dists: [25,50], rest: "15", desc: "crol brazada a un brazo, técnica de entrada de mano" }
+  );
+  GEN_TECH.resistencia.push(
+    { needs: [], dists: [50,100], rest: "15", desc: "crol catch-up, foco en deslizamiento" },
+    { needs: [], dists: [50,100], rest: "15", desc: "crol, arrastre de dedos, técnica de rotación de cadera" },
+    { needs: [], dists: [50,100], rest: "15", desc: "crol cremallera, técnica de entrada de mano" },
+    { needs: [], dists: [25,50], rest: "15", desc: "espalda, sculling, foco en deslizamiento" },
+    { needs: ["aletas"], dists: [50], rest: "15", desc: "con aletas, patada lateral, técnica limpia" }
+  );
+  GEN_TECH.regeneracion.push(
+    { needs: [], dists: [50,100], rest: "15", desc: "crol catch-up, técnica limpia" },
+    { needs: [], dists: [25,50], rest: "15", desc: "crol con puño cerrado, foco en agarre" },
+    { needs: [], dists: [50,100], rest: "20", desc: "crol, 6 patadas + 1 brazada, deslizamiento" },
+    { needs: [], dists: [25,50], rest: "15", desc: "crol brazada a un brazo, técnica de entrada de mano" },
+    { needs: ["aletas"], dists: [50], rest: "20", desc: "con aletas, patada lateral, técnica limpia" }
+  );
+  GEN_MAIN.umbral.push(
+    { needs: ["aletas"], dists: [100,150], rest: "20", desc: "con aletas, ritmo umbral" },
+    { needs: [], dists: [50,100,150], rest: "15", desc: "crol, ritmo umbral, respiración cada 3 brazadas" },
+    { needs: [], dists: [100,200], rest: "20", desc: "alternando crol y espalda por series, ritmo umbral" },
+    { needs: ["pullbuoy","palas"], dists: [200,100], rest: "20", desc: "con pullbuoy + palas, ritmo umbral, técnica limpia" }
+  );
+  GEN_MAIN.sprint.push(
+    { needs: ["palas"], dists: [25,50], rest: "45", desc: "con palas, tracción potente, velocidad pura" },
+    { needs: [], dists: [25,50], rest: "45", desc: "espalda rápida, velocidad pura" },
+    { needs: [], dists: [50], rest: "30", desc: "crol, cambio de ritmo a mitad de largo, velocidad pura" }
+  );
+  GEN_MAIN.resistencia.push(
+    { needs: [], dists: [200,300,400], rest: "20", desc: "alternando crol y espalda cada 100m, ritmo moderado-constante" },
+    { needs: ["palas"], dists: [200,300,100], rest: "25", desc: "con palas, ritmo moderado-constante" },
+    { needs: [], dists: [400,200,300], rest: "30", desc: "crol, ritmo suave-moderado, respiración bilateral" },
+    { needs: ["pullbuoy"], dists: [200,400], rest: "20", desc: "con pullbuoy, respiración cada 5 brazadas, ritmo suave-moderado" }
+  );
+  GEN_MAIN.regeneracion.push(
+    { needs: [], dists: [100,200], rest: "20", desc: "alternando crol y espalda por series, ritmo suave-constante" },
+    { needs: ["palas"], dists: [100,50], rest: "20", desc: "con palas suaves, foco en agarre, ritmo suave-constante" },
+    { needs: ["aletas"], dists: [100,200], rest: "20", desc: "con aletas, patada lateral, ritmo suave-constante" }
+  );
+  GEN_FINAL.velocidad.push(
+    { needs: ["pullbuoy"], dists: [100,50], rest: "20", desc: "con pullbuoy, con cambio de ritmo cada 25m: técnica limpia / velocidad" },
+    { needs: [], dists: [50], rest: "30", desc: "espalda rápida, velocidad pura" }
+  );
+  GEN_FINAL.resistencia.push(
+    { needs: [], dists: [100,50], rest: "15", desc: "espalda, ritmo suave-moderado, deslizamiento" },
+    { needs: ["palas"], dists: [100,50], rest: "15", desc: "con palas suaves, foco en agarre, ritmo suave-constante" },
+    { needs: ["aletas"], dists: [100,50], rest: "15", desc: "con aletas, patada lateral, ritmo suave-constante" }
+  );
+  GEN_FINAL.regeneracion.push(
+    { needs: [], dists: [100,50], rest: "15", desc: "crol suave, 6 patadas + 1 brazada, técnica limpia" },
+    { needs: ["aletas"], dists: [100,50], rest: "15", desc: "con aletas, brazada a un brazo, técnica limpia" },
+    { needs: [], dists: [100,50], rest: "15", desc: "espalda suave, catch-up, deslizamiento" }
+  );
+
   // En piscina de 50m no se pueden nadar tramos de 25m: pasan a 50m, los cambios "cada 25m"
   // a "cada 50m" y el 4 estilos de 100m (25m cada uno) a 200m (50m cada uno).
   function adaptVariants(list, pool){
