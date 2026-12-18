@@ -325,6 +325,8 @@ try {
   check((await ev(`document.querySelectorAll(".tech-card").length`)) >= 15, "la pestaña Técnica muestra los términos");
   await ev(`document.querySelector(".tech-details").open = true`); await sleep(400);
   check((await ev(`document.querySelectorAll(".tech-body svg").length`)) === 1, "al abrir un término se dibuja su animación SVG");
+  await ev(`window.csApp.switchTab("videos")`); await sleep(300);
+  check((await ev(`document.getElementById("tabVideos").className.indexOf("active")>=0 && document.getElementById("mainPanel").textContent.indexOf("Próximamente")>=0`)) === true, "la pestaña Vídeos muestra «Próximamente»");
   await ev(`window.csApp.switchTab("metrics")`); await sleep(300);
   check((await ev(`document.getElementById("mainPanel").innerHTML.length`)) > 200, "la pestaña Métricas renderiza");
   // el PDF numera los bloques por orden (1., 2., ...) aunque se repartan en dos columnas

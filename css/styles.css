@@ -373,6 +373,8 @@
   .gen-materials{ display:flex; gap:14px; flex-wrap:wrap; margin:2px 0 4px; }
   .gen-check{ display:flex; align-items:center; gap:6px; margin:0; font-size:13.5px; color:var(--ink); cursor:pointer; }
   .sidebar-tabs{ display:grid !important; grid-template-columns:1fr 1fr; }
+  .coming-soon{ text-align:center; padding:36px 16px; }
+  .coming-icon{ font-size:40px; line-height:1; margin-bottom:6px; }
   .tech-search{ width:100%; margin:6px 0 4px; padding:11px 14px; border:1.5px solid var(--line); border-radius:12px; font-family:var(--font-body); font-size:15px; background:var(--card); color:var(--ink); }
   .tech-search:focus{ outline:none; border-color:var(--teal); }
   .tech-cards{ display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:10px; align-items:start; }

@@ -7,7 +7,7 @@
   var currentPin = null;       // PIN del nadador (o contraseña de administración) para la nube
   var workouts = [];
   var activeId = null;
-  var sidebarView = "workouts"; // "workouts" | "metrics"
+  var sidebarView = "workouts"; // "workouts" | "metrics" | "tecnica" | "videos"
 
   // ---------- glosario técnico ----------
   var GLOSSARY = [
@@ -483,6 +483,8 @@
     if(tabMetrics) tabMetrics.className = "tab-btn" + (sidebarView === "metrics" ? " active" : "");
     var tabTecnica = document.getElementById("tabTecnica");
     if(tabTecnica) tabTecnica.className = "tab-btn" + (sidebarView === "tecnica" ? " active" : "");
+    var tabVideos = document.getElementById("tabVideos");
+    if(tabVideos) tabVideos.className = "tab-btn" + (sidebarView === "videos" ? " active" : "");
 
     var btnAdd = document.getElementById("btnAdd");
     if(btnAdd) btnAdd.style.display = (sidebarView === "workouts") ? "" : "none";
@@ -733,6 +735,10 @@
     }
     if(sidebarView === "tecnica"){
       renderTechnique(main);
+      return;
+    }
+    if(sidebarView === "videos"){
+      renderVideos(main);
       return;
     }
 
@@ -2083,6 +2089,18 @@
       var d = visible[0].querySelector("details");
       if(d && !d.open){ d.open = true; }
     }
+  }
+
+  // Sección de vídeos grabados en la piscina (de momento, solo el aviso de «Próximamente»)
+  function renderVideos(main){
+    document.getElementById("heroLabel").textContent = "Vídeos";
+    document.getElementById("heroDistance").innerHTML = "— <sup>vídeos</sup>";
+    document.getElementById("heroSub").textContent = "Grabaciones hechas en la piscina";
+    main.innerHTML =
+      '<div class="workout-header"><div><h2>Vídeos</h2><p class="meta">Grabaciones hechas en la piscina</p></div></div>'+
+      '<div class="empty coming-soon"><div class="coming-icon" aria-hidden="true">🎬</div>'+
+      '<h3>Próximamente</h3>'+
+      '<p>Aquí aparecerán los vídeos grabados en la piscina para revisar la técnica.</p></div>';
   }
 
   function renderTechnique(main){
