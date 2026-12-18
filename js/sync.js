@@ -1,4 +1,4 @@
-// Cliente mínimo de Supabase: solo llama a cuatro funciones RPC (ver supabase/schema.sql).
+// Cliente mínimo de Supabase: solo llama a funciones RPC (ver supabase/schema.sql).
 // No hay librerías ni sesión: el acceso se controla con el código del club, que el
 // servidor comprueba en cada llamada.
 (function(){
@@ -51,6 +51,17 @@
     pull: async function(code, member, pin){
       var r = check(await rpc("pull_member", { p_code: code, p_member: member, p_pin: pin }));
       return r.rows || [];
+    },
+    // comentarios del club cambiados desde "since" (ISO; null = todos): { rows, admin }
+    pullComments: async function(code, member, pin, since){
+      var r = check(await rpc("pull_comments", { p_code: code, p_member: member, p_pin: pin, p_since: since || null }));
+      return { rows: r.rows || [], admin: r.status === "admin" };
+    },
+    postComment: async function(code, member, pin, workoutId, body){
+      return check(await rpc("post_comment", { p_code: code, p_member: member, p_pin: pin, p_workout_id: workoutId, p_body: body })).row;
+    },
+    deleteComment: async function(code, member, pin, id){
+      await check(await rpc("delete_comment", { p_code: code, p_member: member, p_pin: pin, p_id: id }));
     },
     push: async function(code, member, pin, workoutId, data, deleted, ts){
       check(await rpc("push_member", {

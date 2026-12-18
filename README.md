@@ -2,6 +2,8 @@
 
 App web de entrenos de natación para clubes. Los miembros entran con el **código del club**, su **nombre** y su **PIN**, ven todos los entrenos del club, marcan su progreso serie a serie y anotan su frecuencia cardíaca. El progreso se sincroniza en la nube, así que no se pierde si se limpia el navegador ni al cambiar de dispositivo.
 
+Cada entreno tiene un **hilo de comentarios** para que los nadadores compartan sus impresiones (solo texto, máximo 400 caracteres, 20 por entreno y nadador y 10 cada 10 minutos; cada uno borra los suyos y el administrador cualquiera). Se bajan con el mismo ciclo de sincronización de 60 s, sin consultas propias.
+
 Incluye: calendario semanal, métricas, generador automático de entrenos, glosario técnico con animaciones, modo oscuro y exportación a PDF.
 
 **Coste: 0 €/mes** con GitHub Pages (o Cloudflare Pages) y el plan gratuito de Supabase.

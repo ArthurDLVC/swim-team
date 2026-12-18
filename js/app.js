@@ -251,6 +251,7 @@
       }
       applyRemote(await Sync.pull(clubCode, currentUser, currentPin));
       setSyncStatus(Object.keys(outbox).length ? "pending" : "cloud");
+      await pullComments();
     }catch(e){
       console.error("sync failed", e);
       resync = false;
@@ -409,7 +410,8 @@
     var poolLine = isTravesia ? ('🏆 '+escapeHtml(w.pool)) : ('Piscina '+w.pool+'m');
     card.innerHTML =
       '<p class="wc-title">'+escapeHtml(w.title)+'</p>'+
-      '<div class="wc-meta"><span>'+w.total+'m</span><span>·</span><span>'+poolLine+'</span><span>·</span><span>'+formatDate(w.date)+'</span></div>'+
+      '<div class="wc-meta"><span>'+w.total+'m</span><span>·</span><span>'+poolLine+'</span><span>·</span><span>'+formatDate(w.date)+'</span>'+
+        (commentCounts[w.id] ? '<span class="wc-comments" title="Comentarios">💬 '+commentCounts[w.id]+'</span>' : '')+'</div>'+
       '<div class="wc-bar"><span style="width:'+pct+'%"></span></div>';
     return card;
   }
@@ -754,7 +756,156 @@
       html += '</div></div>';
     });
 
+    if(mode === "cloud") html += '<section class="comments no-print" id="commentsSection"></section>';
+
+    var hadFocus = !!(document.activeElement && document.activeElement.id === "commentInput");
     main.innerHTML = html;
+    mountComments(w, hadFocus);
+  }
+
+  // ---------- comentarios del entreno (hilo compartido por todo el club) ----------
+  // Se bajan con el mismo ciclo de sincronización de 60 s (pull_comments desde la última
+  // fecha), sin consultas propias. El contador de cada tarjeta sale de lo ya bajado.
+  var commentsAll = {};          // id -> comentario
+  var commentsSince = null;      // fecha del último cambio recibido
+  var commentsReady = false;     // ya se ha bajado el hilo al menos una vez
+  var commentsUnavailable = false; // el servidor aún no tiene la función (base de datos sin actualizar)
+  var commentsAdmin = false;
+  var commentDraft = {};         // workoutId -> texto a medio escribir
+  var commentCounts = {};        // workoutId -> nº de comentarios
+  var COMMENT_MAX = 400;
+
+  function commentDate(iso){
+    var d = new Date(iso);
+    if(isNaN(d)) return "";
+    var hm = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    if(d.toDateString() === new Date().toDateString()) return "hoy " + hm;
+    return d.toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + " " + hm;
+  }
+  function commentsOf(id){
+    return Object.keys(commentsAll).map(function(k){ return commentsAll[k]; })
+      .filter(function(c){ return c.workout_id === id; })
+      .sort(function(a, b){ return (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id - b.id); });
+  }
+  function recountComments(){
+    var counts = {};
+    Object.keys(commentsAll).forEach(function(k){ var w = commentsAll[k].workout_id; counts[w] = (counts[w] || 0) + 1; });
+    var changed = JSON.stringify(counts) !== JSON.stringify(commentCounts);
+    commentCounts = counts;
+    return changed;
+  }
+  var COMMENT_ERRORS = {
+    rate_limited: "Has enviado muchos comentarios seguidos. Espera unos minutos.",
+    workout_comment_limit: "Has llegado al máximo de comentarios en este entreno.",
+    comment_too_long: "El comentario es demasiado largo (máximo " + COMMENT_MAX + " caracteres).",
+    comment_empty: "Escribe algo antes de enviar."
+  };
+  function commentFail(e){
+    if(e && (e.code === "pin" || e.code === "locked")){ pinRejected(e); return null; }
+    if(e && e.code === "auth"){ setSyncStatus("auth"); return "Código de club no válido."; }
+    var m = e && /(rate_limited|workout_comment_limit|comment_too_long|comment_empty)/.exec(e.message || "");
+    if(m) return COMMENT_ERRORS[m[1]];
+    if(e && e.code === "http") return "Los comentarios no están disponibles ahora mismo.";
+    return "No se pudo conectar. Inténtalo de nuevo.";
+  }
+
+  // Baja los comentarios nuevos o cambiados. Lo llama sync() en cada ciclo.
+  async function pullComments(){
+    try{
+      var r = await Sync.pullComments(clubCode, currentUser, currentPin, commentsSince);
+      commentsUnavailable = false; commentsReady = true; commentsAdmin = r.admin;
+      var maxTs = null;
+      r.rows.forEach(function(c){
+        if(c.deleted) delete commentsAll[c.id]; else commentsAll[c.id] = c;
+        if(!maxTs || c.updated_at > maxTs) maxTs = c.updated_at;
+      });
+      // 5 s de margen por si una escritura tardó en confirmarse (repetir un cambio no hace daño)
+      if(maxTs) commentsSince = new Date(Date.parse(maxTs) - 5000).toISOString();
+      if(recountComments()) renderList();
+      renderCommentList(activeId);
+    }catch(e){
+      if(e && (e.code === "pin" || e.code === "locked")){ pinRejected(e); return; }
+      if(e && e.code === "http"){ commentsUnavailable = true; renderCommentList(activeId); }
+    }
+  }
+
+  function mountComments(w, refocus){
+    var el = $("commentsSection");
+    if(!el) return;
+    var id = w.id;
+    el.innerHTML =
+      '<h3 class="comments-title">💬 Comentarios</h3>'+
+      '<div class="comment-list" id="commentList" aria-live="polite"></div>'+
+      '<p class="comment-msg" id="commentMsg" role="alert"></p>'+
+      '<div class="comment-form">'+
+        '<textarea id="commentInput" class="comment-input" rows="2" maxlength="'+COMMENT_MAX+'" placeholder="Cuenta cómo te fue en este entreno…"></textarea>'+
+        '<button class="btn btn-primary" id="commentSend" type="button">Enviar</button>'+
+      '</div>';
+    var input = $("commentInput");
+    input.value = commentDraft[id] || "";
+    input.addEventListener("input", function(){ commentDraft[id] = input.value; });
+    input.addEventListener("keydown", function(e){
+      if(e.key === "Enter" && (e.metaKey || e.ctrlKey)){ e.preventDefault(); postComment(id); }
+    });
+    $("commentSend").addEventListener("click", function(){ postComment(id); });
+    if(refocus){ input.focus(); try{ input.setSelectionRange(input.value.length, input.value.length); }catch(_){} }
+    renderCommentList(id, true);
+  }
+
+  function renderCommentList(id, scrollEnd){
+    var list = $("commentList");
+    if(!list || !id || activeId !== id) return;
+    var nearEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+    var rows = commentsOf(id);
+    if(!rows.length){
+      list.innerHTML = '<p class="comment-empty">' + escapeHtml(
+        commentsUnavailable ? "Los comentarios no están disponibles ahora mismo." :
+        !commentsReady ? "Cargando comentarios…" : "Aún no hay comentarios. ¡Sé el primero!") + '</p>';
+      return;
+    }
+    list.innerHTML = rows.map(function(r){
+      var mine = r.member === currentUser;
+      return '<div class="comment' + (mine ? ' mine' : '') + '">'+
+        '<div class="comment-meta"><strong>' + escapeHtml(r.member) + '</strong> · ' + escapeHtml(commentDate(r.created_at)) +
+        ((mine || commentsAdmin) ? ' <button class="comment-del" type="button" title="Borrar comentario" onclick="window.csApp.deleteComment(' + Number(r.id) + ')">Borrar</button>' : '') +
+        '</div><div class="comment-body">' + escapeHtml(r.body) + '</div></div>';
+    }).join("");
+    if(scrollEnd || nearEnd) list.scrollTop = list.scrollHeight;
+  }
+
+  async function postComment(id){
+    var input = $("commentInput"), btn = $("commentSend"), msg = $("commentMsg");
+    if(!input || !btn) return;
+    var body = input.value.trim();
+    if(!body){ msg.textContent = COMMENT_ERRORS.comment_empty; return; }
+    btn.disabled = true; msg.textContent = "";
+    try{
+      var row = await Sync.postComment(clubCode, currentUser, currentPin, id, body);
+      commentsAll[row.id] = row;
+      commentDraft[id] = "";
+      if($("commentInput")) $("commentInput").value = "";
+      if(recountComments()) renderList();
+      renderCommentList(id, true);
+    }catch(e){
+      var m = commentFail(e);
+      if(m !== null && $("commentMsg")) $("commentMsg").textContent = m;
+    }finally{
+      if($("commentSend")) $("commentSend").disabled = false;
+    }
+  }
+
+  async function deleteComment(cid){
+    var id = activeId;
+    if(!id || !window.confirm("¿Borrar este comentario?")) return;
+    try{
+      await Sync.deleteComment(clubCode, currentUser, currentPin, cid);
+      delete commentsAll[cid];
+      if(recountComments()) renderList();
+      renderCommentList(id);
+    }catch(e){
+      var m = commentFail(e);
+      if(m !== null && $("commentMsg")) $("commentMsg").textContent = m;
+    }
   }
 
   function renderAll(){
@@ -2171,6 +2322,7 @@
     deleteWorkout: deleteWorkoutById,
     cancelDelete: cancelDelete,
     exportPdf: exportPdf,
+    deleteComment: deleteComment,
     openTechnique: openTechnique,
     toggleAnim: toggleAnim,
     techToggle: techToggle,

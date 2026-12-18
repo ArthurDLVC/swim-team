@@ -46,10 +46,25 @@ create table if not exists public.member_pins (
   primary key (club_id, member)
 );
 
+-- Hilo de comentarios de cada entreno del club: lo ven todos los miembros del club.
+-- Solo texto. Los borrados son lógicos (deleted) para que los demás dispositivos se enteren.
+create table if not exists public.workout_comments (
+  id          bigint generated always as identity primary key,
+  club_id     uuid not null references public.clubs(id) on delete cascade,
+  workout_id  text not null,
+  member      text not null,
+  body        text not null,
+  deleted     boolean not null default false,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists workout_comments_sync_idx on public.workout_comments (club_id, updated_at);
+
 alter table public.clubs enable row level security;
 alter table public.member_workouts enable row level security;
 alter table public.member_pins enable row level security;
-revoke all on public.clubs, public.member_workouts, public.member_pins from anon, authenticated;
+alter table public.workout_comments enable row level security;
+revoke all on public.clubs, public.member_workouts, public.member_pins, public.workout_comments from anon, authenticated;
 
 -- Hash del código: sha256 del texto en minúsculas y sin espacios en los extremos.
 create or replace function public._club_id(p_code text)
@@ -252,6 +267,127 @@ grant execute on function public.join_club(text) to anon, authenticated;
 grant execute on function public.login_member(text, text, text) to anon, authenticated;
 grant execute on function public.pull_member(text, text, text) to anon, authenticated;
 grant execute on function public.push_member(text, text, text, text, jsonb, boolean, timestamptz) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Comentarios de los entrenos. Misma seguridad que el resto: código del club + PIN.
+
+drop function if exists public.list_comments(text, text, text, text);
+drop function if exists public.comment_counts(text, text, text);
+
+-- Comentarios del club cambiados después de p_since (nulo = los últimos 500 que existen).
+-- Incluye los borrados (deleted = true) para que los demás dispositivos los retiren.
+create or replace function public.pull_comments(p_code text, p_member text, p_pin text, p_since timestamptz default null)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  v_club uuid := public._club_id(p_code);
+  v_status text;
+begin
+  if v_club is null then
+    raise exception 'invalid_club_code' using errcode = '28000';
+  end if;
+  v_status := public._check_access(v_club, p_member, p_pin);
+  if v_status not in ('ok', 'admin') then
+    return jsonb_build_object('status', v_status, 'rows', '[]'::jsonb);
+  end if;
+  return jsonb_build_object('status', v_status, 'rows', coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'id', t.id, 'workout_id', t.workout_id, 'member', t.member, 'body', t.body,
+      'deleted', t.deleted, 'created_at', t.created_at, 'updated_at', t.updated_at)
+      order by t.updated_at, t.id)
+    from (
+      select * from public.workout_comments c
+      where c.club_id = v_club
+        and ((p_since is null and not c.deleted) or c.updated_at > p_since)
+      order by case when p_since is null then c.updated_at end desc,
+               case when p_since is not null then c.updated_at end asc,
+               c.id
+      limit 500) t), '[]'::jsonb));
+end $$;
+
+-- Publica un comentario como el nadador p_member.
+-- Límites: 400 caracteres, 20 comentarios por entreno y nadador, 10 cada 10 minutos.
+create or replace function public.post_comment(p_code text, p_member text, p_pin text, p_workout_id text, p_body text)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  v_club uuid := public._club_id(p_code);
+  v_status text;
+  v_body text := btrim(coalesce(p_body, ''));
+  v_members jsonb;
+  r public.workout_comments;
+begin
+  if v_club is null then
+    raise exception 'invalid_club_code' using errcode = '28000';
+  end if;
+  select members into v_members from public.clubs where id = v_club;
+  if not exists (select 1 from jsonb_array_elements(v_members) e where e->>'name' = p_member) then
+    raise exception 'invalid_member' using errcode = '22023';
+  end if;
+  v_status := public._check_access(v_club, p_member, p_pin);
+  if v_status not in ('ok', 'admin') then
+    return jsonb_build_object('status', v_status);
+  end if;
+  if length(coalesce(p_workout_id, '')) = 0 or length(p_workout_id) > 80 then
+    raise exception 'invalid_workout_id' using errcode = '22023';
+  end if;
+  if v_body = '' then
+    raise exception 'comment_empty' using errcode = '22023';
+  end if;
+  if length(v_body) > 400 then
+    raise exception 'comment_too_long' using errcode = '22023';
+  end if;
+  -- se cuentan también los borrados, para que borrar y volver a publicar no esquive el límite
+  if (select count(*) from public.workout_comments
+      where club_id = v_club and member = p_member and workout_id = p_workout_id) >= 20 then
+    raise exception 'workout_comment_limit' using errcode = '22023';
+  end if;
+  if (select count(*) from public.workout_comments
+      where club_id = v_club and member = p_member and created_at > now() - interval '10 minutes') >= 10 then
+    raise exception 'rate_limited' using errcode = '22023';
+  end if;
+  insert into public.workout_comments (club_id, workout_id, member, body)
+  values (v_club, p_workout_id, p_member, v_body) returning * into r;
+  return jsonb_build_object('status', v_status, 'row', jsonb_build_object(
+    'id', r.id, 'workout_id', r.workout_id, 'member', r.member, 'body', r.body,
+    'deleted', r.deleted, 'created_at', r.created_at, 'updated_at', r.updated_at));
+end $$;
+
+-- Borra un comentario: su autor, o el administrador (cualquiera). Borrado lógico.
+create or replace function public.delete_comment(p_code text, p_member text, p_pin text, p_id bigint)
+returns jsonb
+language plpgsql security definer
+set search_path = public, extensions
+as $$
+declare
+  v_club uuid := public._club_id(p_code);
+  v_status text;
+  n int;
+begin
+  if v_club is null then
+    raise exception 'invalid_club_code' using errcode = '28000';
+  end if;
+  v_status := public._check_access(v_club, p_member, p_pin);
+  if v_status not in ('ok', 'admin') then
+    return jsonb_build_object('status', v_status);
+  end if;
+  update public.workout_comments
+  set deleted = true, body = '', updated_at = now()
+  where id = p_id and club_id = v_club and not deleted and (v_status = 'admin' or member = p_member);
+  get diagnostics n = row_count;
+  return jsonb_build_object('status', v_status, 'deleted', n > 0);
+end $$;
+
+revoke all on function public.pull_comments(text, text, text, timestamptz) from public;
+revoke all on function public.post_comment(text, text, text, text, text) from public;
+revoke all on function public.delete_comment(text, text, text, bigint) from public;
+grant execute on function public.pull_comments(text, text, text, timestamptz) to anon, authenticated;
+grant execute on function public.post_comment(text, text, text, text, text) to anon, authenticated;
+grant execute on function public.delete_comment(text, text, text, bigint) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Funciones de administración: solo para ti, desde el SQL Editor de Supabase.

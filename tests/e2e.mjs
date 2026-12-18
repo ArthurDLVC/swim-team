@@ -15,6 +15,7 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 const club = { id: "c1", name: "Club de Prueba", members: [{ name: "Arturo", emoji: "🦈" }, { name: "Rubén" }] };
 const rows = new Map(); // "member|id" -> row
 const PINS = { "Arturo": "1111", "Rubén": "2222" };
+const comments = []; let nextCid = 1;
 let ADMIN = "clave-admin-larga";
 let failing = false, cloudMode = true, rpcLog = [];
 const access = (b) => { const p = String(b.p_pin || ""); return PINS[b.p_member] === p ? "ok" : p === ADMIN ? "admin" : "invalid_pin"; };
@@ -22,6 +23,19 @@ function rpc(fn, b) {
   if (failing) return [500, "boom"];
   if (String(b.p_code || "").trim().toLowerCase() !== CODE) return [400, JSON.stringify({ code: "28000", message: "invalid_club_code" })];
   if (fn === "join_club") return [200, JSON.stringify(club)];
+  if (fn === "pull_comments" || fn === "post_comment" || fn === "delete_comment") {
+    const st = access(b); if (st === "invalid_pin") return [200, JSON.stringify({ status: st, rows: [] })];
+    const now = () => new Date().toISOString();
+    if (fn === "pull_comments") return [200, JSON.stringify({ status: st, rows: comments.filter((c) => !b.p_since ? !c.deleted : c.updated_at > b.p_since) })];
+    if (fn === "post_comment") {
+      const body = String(b.p_body).trim(); if (body.length > 400) return [400, "comment_too_long"];
+      const row = { id: nextCid++, workout_id: b.p_workout_id, member: b.p_member, body, deleted: false, created_at: now(), updated_at: now() };
+      comments.push(row); return [200, JSON.stringify({ status: st, row })];
+    }
+    const c = comments.find((x) => x.id === b.p_id && !x.deleted && (st === "admin" || x.member === b.p_member));
+    if (c) { c.deleted = true; c.body = ""; c.updated_at = now(); }
+    return [200, JSON.stringify({ status: st, deleted: !!c })];
+  }
   if (fn === "login_member") return [200, JSON.stringify({ status: access(b) })];
   if (fn === "pull_member") {
     const st = access(b); if (st === "invalid_pin") return [200, JSON.stringify({ status: st, rows: [] })];
@@ -173,6 +187,44 @@ try {
   await until(`document.getElementById("appRoot").style.display==="block"`, "auto-login");
   check(true, "recarga con la sesión guardada entra directo");
 
+  // ---- comentarios del entreno ----
+  await until(`document.getElementById("workoutList").innerHTML.length>100`, "lista");
+  await ev(`window.confirm=function(){return true}; window.csApp.selectWorkout("${WK}")`);
+  await until(`!!document.getElementById("commentsSection") && document.getElementById("commentList").textContent.indexOf("Aún no hay comentarios")>=0`, "hilo vacío");
+  check(true, "el entreno muestra su hilo de comentarios (vacío al principio)");
+  await ev(`document.getElementById("commentInput").value="  Muy buen entreno, el umbral costó  ";document.getElementById("commentInput").dispatchEvent(new Event("input"));document.getElementById("commentSend").click()`);
+  await until(`document.querySelectorAll("#commentList .comment").length===1`, "comentario publicado");
+  check((await ev(`document.querySelector("#commentList .comment .comment-body").textContent`)) === "Muy buen entreno, el umbral costó", "el comentario se publica (sin espacios sobrantes)");
+  check((await ev(`document.querySelector("#commentList .comment").classList.contains("mine")`)) === true, "mi comentario se marca como mío");
+  check(comments.length === 1 && comments[0].member === "Rubén" && comments[0].workout_id === WK, "se guarda en el servidor con mi nombre y el entreno");
+  check((await ev(`document.getElementById("commentInput").value`)) === "", "tras enviar se vacía la caja");
+  await ev(`if(!document.querySelector('.workout-card[data-id="${WK}"]')) window.csApp.togglePastWorkouts()`);
+  check((await ev(`document.querySelector('.workout-card[data-id="${WK}"] .wc-comments').textContent`)).indexOf("1") >= 0, "la tarjeta del entreno muestra el contador 💬 1");
+  // el borrador no se pierde cuando la vista se vuelve a pintar
+  await ev(`document.getElementById("commentInput").value="escribiendo…";document.getElementById("commentInput").dispatchEvent(new Event("input"));window.csApp.toggleCheckbox("${WK}","0-5",true)`);
+  await sleep(400);
+  check((await ev(`document.getElementById("commentInput").value`)) === "escribiendo…", "el borrador se conserva al repintar el entreno");
+  await ev(`document.getElementById("commentInput").value="";document.getElementById("commentInput").dispatchEvent(new Event("input"))`);
+  check((await ev(`document.getElementById("commentInput").getAttribute("maxlength")`)) === "400", "la caja limita a 400 caracteres");
+  // comentario de otro nadador: se ve, pero no se puede borrar
+  // otro nadador comenta desde su móvil: llega en el siguiente ciclo de sincronización (sin consulta propia)
+  const nPull = (fn) => rpcLog.filter((f) => f === fn).length;
+  const before = { c: nPull("pull_comments"), m: nPull("pull_member") };
+  comments.push({ id: nextCid++, workout_id: WK, member: "Arturo", body: "Yo fui con aletas <b>todo</b>", deleted: false, created_at: new Date().toISOString(), updated_at: new Date(Date.now() + 1000).toISOString() });
+  await sleep(300);
+  check((await ev(`document.querySelectorAll("#commentList .comment").length`)) === 1, "el comentario de otro no aparece hasta el siguiente ciclo (sin polling propio)");
+  await ev(`document.dispatchEvent(new Event("visibilitychange"))`);
+  await until(`document.querySelectorAll("#commentList .comment").length===2`, "comentario de otro");
+  await sleep(300);
+  const dC = nPull("pull_comments") - before.c, dM = nPull("pull_member") - before.m;
+  check(dC >= 1 && dC === dM, "los comentarios se bajan dentro del ciclo de sincronización: una consulta de comentarios por cada ciclo", `comentarios=${dC} ciclos=${dM}`);
+  check(true, "se ve el comentario de otro nadador");
+  check((await ev(`document.querySelector("#commentList .comment:not(.mine) .comment-body").innerHTML`)).indexOf("&lt;b&gt;") >= 0, "el texto del comentario se escapa (no ejecuta HTML)");
+  check((await ev(`document.querySelectorAll("#commentList .comment-del").length`)) === 1, "solo puedo borrar el mío");
+  await ev(`document.querySelector("#commentList .comment-del").click()`);
+  await until(`document.querySelectorAll("#commentList .comment").length===1`, "borrado");
+  check(comments.filter((c) => !c.deleted).length === 1 && comments.find((c) => !c.deleted).member === "Arturo", "mi comentario se borra y el de Arturo se queda");
+
   // el administrador entra como cualquier nadador con su contraseña
   await ev(`window.csApp.switchUser()`); await sleep(900);
   await until(`document.querySelectorAll("#loginGrid .login-btn").length===2`, "lista tras cambiar de nadador");
@@ -181,6 +233,12 @@ try {
   await until(`document.getElementById("appRoot").style.display==="block"`, "admin entra");
   await until(`document.getElementById("syncStatus").textContent.indexOf("Sincronizado")>=0`, "admin sincroniza");
   check(true, "la contraseña de administración abre a cualquier nadador");
+  await ev(`window.confirm=function(){return true}; window.csApp.selectWorkout("${WK}")`);
+  await until(`document.querySelectorAll("#commentList .comment").length===1`, "admin ve el hilo");
+  check((await ev(`document.querySelectorAll("#commentList .comment-del").length`)) === 1, "el administrador puede borrar cualquier comentario");
+  await ev(`document.querySelector("#commentList .comment-del").click()`);
+  await until(`document.querySelectorAll("#commentList .comment").length===0`, "admin borra");
+  check(comments.every((c) => c.deleted), "…y se borra en el servidor");
 
   // si se cambia la contraseña/PIN guardado, el servidor lo rechaza y la app lo vuelve a pedir
   ADMIN = "clave-admin-nueva";
@@ -201,6 +259,8 @@ try {
   await nav();
   await until(`document.getElementById("appRoot").style.display==="block"`, "auto-login local");
   check((await stored()).find((w) => w.id === WK).progress["0-0"] === true, "el progreso local persiste tras recargar");
+  await ev(`window.csApp.selectWorkout("${WK}")`); await sleep(200);
+  check((await ev(`!!document.getElementById("commentsSection")`)) === false, "en modo local no se muestra el hilo de comentarios");
 
   // PDF + técnica + generador no deben romper
   await ev(`window.csApp.openGenerator(); window.csApp.runGenerator()`);
