@@ -219,6 +219,57 @@
     el.title = t[1];
   }
 
+  // ---------- aviso de entrenos nuevos ----------
+  // Compara los id de data/workouts.json con los que este nadador ya ha visto en este
+  // dispositivo. La primera vez (sin lista) se toman como vistos los que ya existen, para
+  // no avisar de todo el historial; el aviso salta con los que se publiquen después.
+  function seenKey(){ return "cst_seen_v1_" + scopeKey(); }
+  function readSeen(){ var a = readJson(seenKey(), null); return Array.isArray(a) ? a : null; }
+  function markSeen(ids){
+    var seen = readSeen();
+    if(seen === null) return;                       // aún sin línea base: se creará en updateNewBanner
+    var set = {}; seen.forEach(function(i){ set[i] = true; });
+    var added = false;
+    ids.forEach(function(i){ if(!set[i]){ set[i] = true; added = true; } });
+    if(!added) return;
+    writeJson(seenKey(), Object.keys(set));
+    updateNewBanner();
+  }
+  function unseenWorkouts(){
+    var seen = readSeen() || [];
+    var set = {}; seen.forEach(function(i){ set[i] = true; });
+    return SEEDS.filter(function(w){ return !set[w.id]; })
+      .sort(function(a, b){ return (a.date || "").localeCompare(b.date || ""); });
+  }
+  function updateNewBanner(){
+    var el = $("newBanner");
+    if(!el) return;
+    el.style.display = "none";
+    if(!SEEDS.length || !currentUser) return;       // sin entrenos del club cargados: no se toca nada
+    if(readSeen() === null){ writeJson(seenKey(), SEEDS.map(function(w){ return w.id; })); return; }
+    var list = unseenWorkouts();
+    if(!list.length) return;
+    var names = list.slice(0, 3).map(function(w){ return escapeHtml(w.title) + ' <span class="nb-date">(' + formatDate(w.date) + ')</span>'; }).join(", ");
+    if(list.length > 3) names += " y " + (list.length - 3) + " más";
+    el.innerHTML =
+      '<div class="nb-text"><strong>🆕 ' + (list.length === 1 ? "1 entreno nuevo" : list.length + " entrenos nuevos") + '</strong>' +
+      '<span class="nb-list">' + names + '</span></div>' +
+      '<div class="nb-actions">' +
+        '<button type="button" class="nb-btn nb-primary" onclick="window.csApp.viewNewWorkout()">Ver</button>' +
+        '<button type="button" class="nb-btn" onclick="window.csApp.dismissNewBanner()">Descartar</button>' +
+      '</div>';
+    el.style.display = "";
+  }
+  function viewNewWorkout(){
+    var list = unseenWorkouts();
+    if(!list.length) return;
+    sidebarView = "workouts";
+    selectWorkout(list[0].id);
+  }
+  function dismissNewBanner(){
+    markSeen(unseenWorkouts().map(function(w){ return w.id; }));
+  }
+
   async function initStore(){
     renderAll();
     await seedsReady;
@@ -227,6 +278,7 @@
     loadLocal();
     loading = false;
     renderAll();
+    updateNewBanner();
     if(mode === "cloud"){
       setSyncStatus(Object.keys(outbox).length ? "pending" : "syncing");
       startSyncLoops();
@@ -940,6 +992,7 @@
 
   function selectWorkout(id){
     activeId = id;
+    markSeen([id]);
     renderList();
     renderMain();
     var main = document.getElementById("mainPanel");
@@ -2322,6 +2375,8 @@
     deleteWorkout: deleteWorkoutById,
     cancelDelete: cancelDelete,
     exportPdf: exportPdf,
+    viewNewWorkout: viewNewWorkout,
+    dismissNewBanner: dismissNewBanner,
     deleteComment: deleteComment,
     openTechnique: openTechnique,
     toggleAnim: toggleAnim,

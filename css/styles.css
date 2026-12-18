@@ -209,6 +209,18 @@
   .explain-item strong{ color:var(--ink); }
 
   /* ---------- CALENDAR ---------- */
+  .new-banner{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    max-width:1180px; margin:12px auto 0; padding:10px 14px; box-sizing:border-box;
+    background:var(--teal-light); border:1.5px solid var(--teal); border-radius:12px; color:var(--ink);
+    width:calc(100% - 2*clamp(16px,4vw,32px));
+  }
+  .nb-text{ display:flex; flex-direction:column; gap:2px; min-width:0; flex:1 1 220px; font-size:14px; }
+  .nb-list{ font-size:13px; color:var(--ink-soft); overflow-wrap:anywhere; }
+  .nb-date{ white-space:nowrap; }
+  .nb-actions{ display:flex; gap:8px; flex:0 0 auto; }
+  .nb-btn{ padding:7px 14px; border-radius:8px; border:1px solid var(--teal); background:none; color:var(--teal); font-family:var(--font-body); font-weight:600; font-size:13px; cursor:pointer; }
+  .nb-primary{ background:var(--teal); color:#fff; }
   .calendar-section{ background:var(--card); border-bottom:1px solid var(--line); }
   .calendar-inner{ max-width:1180px; margin:0 auto; padding:18px clamp(16px,4vw,32px) 6px; }
   .cal-header{ display:flex; align-items:center; justify-content:center; gap:14px; margin:-4px 0 12px; }

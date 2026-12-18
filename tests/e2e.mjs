@@ -259,6 +259,30 @@ try {
   await nav();
   await until(`document.getElementById("appRoot").style.display==="block"`, "auto-login local");
   check((await stored()).find((w) => w.id === WK).progress["0-0"] === true, "el progreso local persiste tras recargar");
+
+  // ---- aviso de entrenos nuevos ----
+  const seedList = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "data", "workouts.json"), "utf8")).sort((x, y) => x.date.localeCompare(y.date));
+  const seenKey = `Object.keys(localStorage).filter(function(k){return k.indexOf("cst_seen_v1_")===0})[0]`;
+  const seenIds = () => ev(`JSON.parse(localStorage.getItem(${seenKey}))`);
+  const bannerOn = () => ev(`document.getElementById("newBanner").style.display!=="none"`);
+  check((await bannerOn()) === false, "primer uso: no avisa de todo el historial");
+  check((await seenIds()).length === seedList.length, "primer uso: los entrenos que ya existían se toman como vistos");
+  const [n1, n2] = seedList.slice(-2);          // los dos últimos "se publican" después
+  await ev(`localStorage.setItem(${seenKey}, JSON.stringify(${JSON.stringify(seedList.slice(0, -2).map((w) => w.id))}))`);
+  await nav();
+  await until(`document.getElementById("newBanner").style.display!=="none"`, "banner");
+  const bt = await ev(`document.getElementById("newBanner").textContent`);
+  check(bt.indexOf("2 entrenos nuevos") >= 0 && bt.indexOf(n1.title) >= 0 && bt.indexOf(n2.title) >= 0, "avisa de los 2 entrenos nuevos con sus títulos", bt);
+  await ev(`document.querySelector("#newBanner .nb-primary").click()`);
+  await sleep(300);
+  check((await ev(`document.getElementById("heroSub").textContent`)).indexOf(n1.title) >= 0, "«Ver» abre el primero de los nuevos (el más antiguo)");
+  const bt2 = await ev(`document.getElementById("newBanner").textContent`);
+  check(bt2.indexOf("1 entreno nuevo") >= 0 && bt2.indexOf(n2.title) >= 0 && bt2.indexOf(n1.title) < 0, "al abrir uno, deja de contar como nuevo", bt2);
+  await ev(`document.querySelector("#newBanner .nb-btn:not(.nb-primary)").click()`);
+  await sleep(200);
+  check((await bannerOn()) === false && (await seenIds()).length === seedList.length, "«Descartar» marca todos como vistos y oculta el aviso");
+  await nav(); await sleep(300);
+  check((await bannerOn()) === false, "tras recargar no vuelve a avisar");
   await ev(`window.csApp.selectWorkout("${WK}")`); await sleep(200);
   check((await ev(`!!document.getElementById("commentsSection")`)) === false, "en modo local no se muestra el hilo de comentarios");
 
